@@ -5,69 +5,14 @@
 import { trackView, trackClick } from './firebase.js';
 import { buildFranchise } from './animeFranchise.js';
 
-const API = 'https://api.jikan.moe/v4';
-
 /* ──────────────────────────────────────
    UTILS
 ────────────────────────────────────── */
 function el(id) { return document.getElementById(id); }
 function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
 
-const JIKAN_MIN_INTERVAL = 800; // ms minimum entre deux requêtes (ralenti)
-const CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes de cache
-
-let _lastRequestTime = 0;
-let _queue = Promise.resolve();
-
-async function jikanFetch(endpoint, retries = 3) {
-  const cacheKey = `jikan_cache_${endpoint}`;
-  try {
-    const cached = sessionStorage.getItem(cacheKey);
-    if (cached) {
-      const { data, ts } = JSON.parse(cached);
-      if (Date.now() - ts < CACHE_TTL_MS) return data;
-      sessionStorage.removeItem(cacheKey);
-    }
-  } catch (_) {}
-
-  const result = await (_queue = _queue.then(() => _executeRequest(endpoint, retries, cacheKey)));
-  return result;
-}
-
-async function _executeRequest(endpoint, retries, cacheKey) {
-  const now = Date.now();
-  const elapsed = now - _lastRequestTime;
-  if (elapsed < JIKAN_MIN_INTERVAL) await sleep(JIKAN_MIN_INTERVAL - elapsed);
-
-  for (let i = 0; i < retries; i++) {
-    try {
-      _lastRequestTime = Date.now();
-      const targetPath = endpoint.startsWith('/') ? endpoint : '/' + endpoint;
-      const res = await fetch(`${API}${targetPath}`);
-      
-      if (res.status === 429) {
-        await res.text().catch(() => {});
-        const wait = 2000 * (i + 1);
-        console.warn(`[Jikan] 429 sur ${endpoint} — retry dans ${wait}ms`);
-        await sleep(wait);
-        _lastRequestTime = Date.now();
-        continue;
-      }
-      
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = await res.json();
-      
-      try {
-        sessionStorage.setItem(cacheKey, JSON.stringify({ data, ts: Date.now() }));
-      } catch (_) {}
-      
-      return data;
-    } catch (e) {
-      if (i === retries - 1) throw e;
-      await sleep(800 * (i + 1));
-    }
-  }
-}
+// Données anime : module commun js/anime-data.js
+const jikanFetch = (endpoint) => window.VA_DATA.get(endpoint);
 
 function showToast(msg, duration = 2800) {
   const t = el('toast');
@@ -209,7 +154,7 @@ function buildFranchiseCard(anime, isCurrent = false, seasonNum = null) {
 
   card.innerHTML = `
     <div class="card-thumb">
-      <img src="${img}" alt="${title}" loading="lazy"
+      <img src="${_esc(img)}" alt="${_esc(title)}" loading="lazy"
            onerror="this.src='https://placehold.co/160x230/111118/555?text=No+Image'"/>
       <div class="card-thumb-overlay">
         <div class="card-play-icon">
@@ -217,7 +162,7 @@ function buildFranchiseCard(anime, isCurrent = false, seasonNum = null) {
         </div>
         ${score ? `<div class="card-score-badge">★ ${score.toFixed(1)}</div>` : ''}
       </div>
-      ${seasonNum ? `<span class="card-type-badge">S${seasonNum}</span>` : (type ? `<span class="card-type-badge">${({TV:'Série',Movie:'Film',OVA:'OVA',ONA:'Streaming',Special:'Spécial'}[type]||type)}</span>` : '')}
+      ${seasonNum ? `<span class="card-type-badge">S${seasonNum}</span>` : (type ? `<span class="card-type-badge">${({TV:'Série',Movie:'Film',OVA:'OVA',ONA:'Streaming',Special:'Spécial'}[type]||_esc(type))}</span>` : '')}
       <button class="card-fav-btn ${fav ? 'active' : ''}" data-fav-id="${id}" aria-label="Favori">
         <svg width="12" height="12" viewBox="0 0 24 24" fill="${fav ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2">
           <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
@@ -225,7 +170,7 @@ function buildFranchiseCard(anime, isCurrent = false, seasonNum = null) {
       </button>
     </div>
     <div class="card-info">
-      <h3 class="card-title">${title}</h3>
+      <h3 class="card-title">${_esc(title)}</h3>
       <p class="card-sub">${subParts.join(' · ')}</p>
     </div>
   `;
@@ -262,7 +207,7 @@ function buildRecoCard(anime, isCurrent = false) {
 
   card.innerHTML = `
     <div class="card-thumb">
-      <img src="${img}" alt="${title}" loading="lazy"
+      <img src="${_esc(img)}" alt="${_esc(title)}" loading="lazy"
            onerror="this.src='https://placehold.co/160x230/111118/555?text=No+Image'"/>
       <div class="card-thumb-overlay">
         <div class="card-play-icon">
@@ -270,7 +215,7 @@ function buildRecoCard(anime, isCurrent = false) {
         </div>
         ${score ? `<div class="card-score-badge">★ ${score.toFixed(1)}</div>` : ''}
       </div>
-      ${type ? `<span class="card-type-badge">${({TV:'Série',Movie:"Film",OVA:'Spécial',ONA:'Streaming',Special:'Spécial'}[type]||type)}</span>` : ''}
+      ${type ? `<span class="card-type-badge">${({TV:'Série',Movie:"Film",OVA:'Spécial',ONA:'Streaming',Special:'Spécial'}[type]||_esc(type))}</span>` : ''}
       <button class="card-fav-btn ${fav ? 'active' : ''}" data-fav-id="${id}" aria-label="Favori">
         <svg width="12" height="12" viewBox="0 0 24 24" fill="${fav ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2">
           <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
@@ -278,8 +223,8 @@ function buildRecoCard(anime, isCurrent = false) {
       </button>
     </div>
     <div class="card-info">
-      <h3 class="card-title">${title}</h3>
-      <p class="card-sub">${score ? `★ ${score.toFixed(1)}` : ''}${score && type ? ' · ' : ''}${type}</p>
+      <h3 class="card-title">${_esc(title)}</h3>
+      <p class="card-sub">${score ? `★ ${score.toFixed(1)}` : ''}${score && type ? ' · ' : ''}${_esc(type)}</p>
     </div>
   `;
 
@@ -638,7 +583,7 @@ function renderDetail(anime) {
   if (anime.score) badges.push(`<span class="badge badge-gold">★ ${anime.score.toFixed(1)}</span>`);
   if (anime.type) {
     const typeMap = { TV:'Série', Movie:"Film d'anime", OVA:'Spécial', ONA:'Streaming', Special:'Spécial' };
-    badges.push(`<span class="badge badge-muted" title="${anime.type}">${typeMap[anime.type]||anime.type}</span>`);
+    badges.push(`<span class="badge badge-muted" title="${_esc(anime.type)}">${typeMap[anime.type]||_esc(anime.type)}</span>`);
   }
   if (isStrictlyAiring) badges.push('<span class="badge badge-green">● En cours</span>');
   else if (isUpcoming)  badges.push('<span class="badge badge-blue">À venir</span>');
@@ -646,7 +591,7 @@ function renderDetail(anime) {
   if (anime.rating) {
     const rMap = {'R':'18+','R+':'18+','Rx':'18+','PG-13':'13+','PG':'Enfants','G':'Tout public'};
     const rCode = anime.rating.split(' ')[0];
-    badges.push(`<span class="badge badge-muted" title="${anime.rating}">${rMap[rCode]||rCode}</span>`);
+    badges.push(`<span class="badge badge-muted" title="${_esc(anime.rating)}">${rMap[rCode]||_esc(rCode)}</span>`);
   }
   el('animeBadges').innerHTML = badges.join('');
 
@@ -761,7 +706,7 @@ function renderDetail(anime) {
   // Genres
   const genres = [...(anime.genres||[]),...(anime.themes||[]),...(anime.demographics||[])];
   el('animeGenres').innerHTML = genres.length
-    ? genres.map(g => `<span class="tag">${g.name}</span>`).join('')
+    ? genres.map(g => `<span class="tag">${_esc(g.name)}</span>`).join('')
     : '<span class="tag">Non renseigné</span>';
 
   // Score widget
@@ -788,7 +733,7 @@ function renderDetail(anime) {
   el('infoTable').innerHTML = rows.map(r => `
     <div class="info-row">
       <span class="info-key">${r.k}</span>
-      <span class="info-val">${r.v}</span>
+      <span class="info-val">${_esc(r.v)}</span>
     </div>
   `).join('');
 

@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8"/>
   <script src="js/env.js"></script>
+  <script src="js/anime-data.js"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>VoirAnime — Duels</title>
   <link rel="stylesheet" href="style.css"/>
@@ -218,7 +219,6 @@
 <script type="module">
 import { trackView, voteDuel, getDuelData, getTopAnime } from './firebase.js';
 
-const API = 'https://api.jikan.moe/v4';
 
 /* Classement : aucun accès Firestore depuis le navigateur */
 async function getTopDuelWinners() {
@@ -397,19 +397,8 @@ function showToast(msg, dur = 2500) {
   setTimeout(() => t.classList.remove('show'), dur);
 }
 
-async function jikanFetch(endpoint) {
-  for (let i = 0; i < 3; i++) {
-    try {
-      const res = await fetch(`${API}${endpoint}`);
-      if (res.status === 429) { await sleep(1200 * (i + 1)); continue; }
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      return await res.json();
-    } catch (e) {
-      if (i === 2) throw e;
-      await sleep(600);
-    }
-  }
-}
+const jikanFetch = (endpoint) => window.VA_DATA.get(endpoint);
+const _h = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 function pickTwo(arr) {
   if (arr.length < 2) return [null, null];
@@ -519,7 +508,7 @@ function fillCard(side, anime) {
   };
   el(`title${side}`).textContent = title;
   el(`meta${side}`).innerHTML = [score, type, year].filter(Boolean)
-    .map(m => `<span class="duel-meta-tag">${m}</span>`).join('');
+    .map(m => `<span class="duel-meta-tag">${_h(m)}</span>`).join('');
 }
 
 async function handleVote(winnerSide) {
@@ -734,12 +723,12 @@ async function loadLeaderboard() {
       div.innerHTML = `
         <span class="lb-rank">#${i + 1}</span>
         <div class="lb-img-wrap">
-          <img src="${item.img || 'https://placehold.co/90x135/0f0e1a/555?text=?'}"
-               alt="${item.title || `Anime #${item.animeId}`}" loading="lazy"
+          <img src="${_h(item.img || 'https://placehold.co/90x135/0f0e1a/555?text=?')}"
+               alt="${_h(item.title || `Anime #${item.animeId}`)}" loading="lazy"
                onerror="this.src='https://placehold.co/90x135/0f0e1a/555?text=?'"/>
           <span class="lb-votes-overlay">🏆 ${item.votes} vic.</span>
         </div>
-        <span class="lb-title">${item.title || `Anime #${item.animeId}`}</span>`;
+        <span class="lb-title">${_h(item.title || `Anime #${item.animeId}`)}</span>`;
       grid.appendChild(div);
     });
   } catch (e) { console.warn('[Duel] loadLeaderboard error:', e); }

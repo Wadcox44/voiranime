@@ -64,91 +64,10 @@ const heroHandlers = {
   fav: null,
 };
 
-const API = 'https://api.jikan.moe/v4';
 const HERO_INTERVAL = 7000;
 
-/* ──────────────────────────────────────
-   JIKAN QUEUE + CACHE
-   Problème : Jikan limite à 3 req/s et 60 req/min.
-   Lancer 4-5 requêtes en parallèle (même avec des délais)
-   provoque des 429 car les délais se chevauchent.
-   Solution : queue FIFO strictement séquentielle + cache sessionStorage.
-────────────────────────────────────── */
-
-const JIKAN_MIN_INTERVAL = 800; // ms minimum entre deux requêtes (ralenti pour éviter les 429)
-const CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes de cache sessionStorage
-
-let _lastRequestTime = 0;  // timestamp de la dernière requête partie
-let _queue = Promise.resolve();
-const _inFlight = new Map(); // chaîne de promesses séquentielles
-
-/**
- * jikanFetch — queue séquentielle + cache sessionStorage + retry 429
- * Toutes les requêtes passent par cette fonction et s'exécutent
- * l'une après l'autre avec un intervalle minimum garanti.
- */
-async function jikanFetch(endpoint, retries = 3) {
-  // 1. Vérifie le cache sessionStorage
-  const cacheKey = `jikan_cache_${endpoint}`;
-  try {
-    const cached = sessionStorage.getItem(cacheKey);
-    if (cached) {
-      const { data, ts } = JSON.parse(cached);
-      if (Date.now() - ts < CACHE_TTL_MS) {
-        return data; // retour immédiat sans requête réseau
-      }
-      sessionStorage.removeItem(cacheKey);
-    }
-  } catch (_) { /* sessionStorage indisponible → on continue sans cache */ }
-
-  // 2. Ajoute la requête à la queue séquentielle
-  // Chaque appel attend que le précédent soit terminé
-  const task = () => _executeRequest(endpoint, retries, cacheKey);
-_queue = _queue.then(task, task);
-return _queue;
-}
-
-async function _executeRequest(endpoint, retries, cacheKey) {
-  // Garantit l'intervalle minimum entre deux requêtes
-  const now     = Date.now();
-  const elapsed = now - _lastRequestTime;
-  if (elapsed < JIKAN_MIN_INTERVAL) {
-    await sleep(JIKAN_MIN_INTERVAL - elapsed);
-  }
-
-  for (let i = 0; i < retries; i++) {
-    try {
-      _lastRequestTime = Date.now();
-      const targetPath = endpoint.startsWith('/') ? endpoint : '/' + endpoint;
-      const res = await fetch(`${API}${targetPath}`);
-
-      if (res.status === 429) {
-        // Vide le body pour libérer la connexion HTTP/2
-        await res.text().catch(() => {});
-        const wait = 2000 * (i + 1); // backoff exponentiel : 2s, 4s, 6s
-        console.warn(`[Jikan] 429 sur ${endpoint} — retry dans ${wait}ms`);
-        await sleep(wait);
-        _lastRequestTime = Date.now();
-        continue;
-      }
-
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-
-      const data = await res.json();
-
-      // Met en cache dans sessionStorage
-      try {
-        sessionStorage.setItem(cacheKey, JSON.stringify({ data, ts: Date.now() }));
-      } catch (_) { /* quota sessionStorage dépassé → pas grave */ }
-
-      return data;
-
-    } catch (e) {
-      if (i === retries - 1) throw e;
-      await sleep(800 * (i + 1));
-    }
-  }
-}
+/* Données anime : module commun js/anime-data.js (cache, dédoublonnage, 429) */
+const jikanFetch = (endpoint) => window.VA_DATA.get(endpoint);
 
 function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
 function el(id)    { return document.getElementById(id); }
@@ -427,7 +346,7 @@ function buildCard(anime, opts = {}) {
 
   card.innerHTML = `
     <div class="card-thumb">
-      <img src="${esc(img)}"> alt="${esc(title)}" loading="lazy"
+      <img src="${esc(img)}" alt="${esc(title)}" loading="lazy"
            onerror="this.src='https://placehold.co/160x230/111118/555?text=No+Image'"/>
       <div class="card-thumb-overlay">
         <div class="card-play-icon">
@@ -898,7 +817,7 @@ const MOOD_CONFIG = {
   all:           { label: t('mood.all'),          endpoint: null },
   action:        { label: t('mood.action'), endpoint: '/anime?genres=1&order_by=score&sort=desc&limit=20&sfw=true' },
   romance:       { label: t('mood.romance'),    endpoint: '/anime?genres=22&order_by=score&sort=desc&limit=20&sfw=true' },
-  dark:          { label: t('mood.dark'), endpoint: '/anime?genres=8&rating=r&order_by=score&sort=desc&limit=20&sfw=true' },
+  dark:          { label: t('mood.dark'), endpoint: '/anime?genres=8&rating=r17&order_by=score&sort=desc&limit=20&sfw=true' },
   comedy:        { label: t('mood.comedy'),   endpoint: '/anime?genres=4&order_by=score&sort=desc&limit=20&sfw=true' },
   scifi:         { label: t('mood.scifi'), endpoint: '/anime?genres=24&order_by=score&sort=desc&limit=20&sfw=true' },
   psychological: { label: t('mood.psychological'),   endpoint: '/anime?genres=40&order_by=score&sort=desc&limit=20&sfw=true' },

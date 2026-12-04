@@ -8,6 +8,7 @@
 // generate (POST) : sécurisé par x-cron-secret (cron Vercel 9h UTC)
 // expire   (POST) : sécurisé par x-cron-secret — expire abonnements dépassés
 
+import { providerGet } from './_animeProvider.js';
 import { requireService } from './_env.js';
 import { getFirestore, Timestamp }       from 'firebase-admin/firestore';
 import { getUser }                       from './_userHelper.js';
@@ -22,7 +23,6 @@ const PRICES = { monthly: 2.49, annual: 24.99, don: 0 };
 
 
 let db; // initialisé après validation de l'environnement
-const JIKAN       = 'https://api.jikan.moe/v4';
 const CRON_SECRET = process.env.CRON_SECRET;
 
 const NOTIF_TYPES = {
@@ -33,12 +33,7 @@ const NOTIF_TYPES = {
 };
 
 /* ── Helpers ── */
-async function jikanGet(path) {
-  const res = await fetch(`${JIKAN}${path}`);
-  if (!res.ok) throw new Error(`Jikan ${res.status}`);
-  await new Promise(r => setTimeout(r, 400));
-  return res.json();
-}
+const jikanGet = providerGet; // fournisseur central
 
 async function notifExists(userRef, type, animeId) {
   const since = Timestamp.fromMillis(Date.now() - 7 * 24 * 3600 * 1000);

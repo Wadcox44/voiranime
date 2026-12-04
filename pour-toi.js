@@ -65,7 +65,7 @@
           id,
           type: 'episode',
           icon: '🎬',
-          text: `Nouvel épisode disponible pour <strong>${anime.title}</strong>`,
+          text: `Nouvel épisode disponible pour <strong>${_h(anime.title)}</strong>`,
           link: anime.malId ? `anime.html?id=${anime.malId}` : null
         });
       }
@@ -117,12 +117,11 @@
     };
     const gid = genreMap[genre];
     const url = gid
-      ? `https://api.jikan.moe/v4/anime?genres=${gid}&order_by=score&sort=desc&limit=6&sfw=true`
-      : `https://api.jikan.moe/v4/top/anime?limit=6&sfw=true`;
+      ? `/anime?genres=${gid}&order_by=score&sort=desc&limit=6&sfw=true`
+      : `/top/anime?limit=6&sfw=true`;
 
     try {
-      const res  = await fetch(url);
-      const json = await res.json();
+      const json = await window.VA_DATA.get(url);
       return (json.data || []).slice(0, 6);
     } catch {
       return [];
@@ -130,6 +129,8 @@
   }
 
   /* ── Render ── */
+  const _h = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
   function renderCard(anime) {
     const img   = anime.images?.jpg?.image_url || '';
     const title = anime.title || anime.title_english || '?';
@@ -137,9 +138,9 @@
     const id    = anime.mal_id;
     return `
       <a href="anime.html?id=${id}" class="pt-card">
-        <img src="${img}" alt="${title}" loading="lazy" onerror="this.src='https://placehold.co/120x170/0f0e1a/555?text=?'"/>
+        <img src="${_h(img)}" alt="${_h(title)}" loading="lazy" onerror="this.src='https://placehold.co/120x170/0f0e1a/555?text=?'"/>
         <div class="pt-card-info">
-          <span class="pt-card-title">${title}</span>
+          <span class="pt-card-title">${_h(title)}</span>
           ${score ? `<span class="pt-card-score">${score}</span>` : ''}
         </div>
       </a>`;

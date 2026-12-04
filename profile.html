@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8"/>
   <script src="js/env.js"></script>
+  <script src="js/anime-data.js"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>VoirAnime — Profile</title>
   <link rel="stylesheet" href="style.css"/>
@@ -1594,8 +1595,7 @@
     var delay  = 0;
     toLoad.forEach(function(charId) {
       setTimeout(function() {
-        fetch('https://api.jikan.moe/v4/characters/' + charId + '/pictures')
-          .then(function(r) { return r.json(); })
+        window.VA_DATA.get('/characters/' + charId + '/pictures')
           .then(function(data) {
             var img = data.data && data.data[0] && data.data[0].jpg && data.data[0].jpg.image_url;
             if (!img) return;

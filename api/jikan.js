@@ -1,75 +1,48 @@
-// api/jikan.js — proxy vers l'API Jikan v4 (MyAnimeList) avec cache mémoire et retry
-//
-// Usage côté client :
-//   fetch('/api/jikan?path=' + encodeURIComponent('/anime/1'))
-//   fetch('/api/jikan?path=' + encodeURIComponent('/seasons/now'))
-//
-// Le path peut commencer par '/' (recommandé) ou non, on normalise dans tous les cas.
+// api/jikan.js — route interne de compatibilité (nom conservé) vers le fournisseur de données anime.
+// Usage : /api/jikan?path=<chemin encodé>, ex. encodeURIComponent('/anime/1/full')
+// Données publiques uniquement : aucune donnée utilisateur n'est lue ni mise en cache.
 
 import { applyCors } from './_http.js';
+import { providerGet, normalizePath, ProviderError } from './_animeProvider.js';
 
-const CACHE = new Map();
-const CACHE_TTL_MS = 60 * 60 * 1000; // 1h
-const MAX_CACHE_ENTRIES = 500;
+// Garde anti-abus en mémoire (par instance, non persistée) : la route ne sert que VoirAnime.
+const hits = new Map();
+const PER_IP_PER_MIN = 90;
 
-async function fetchJikan(path, retries = 3) {
-  // Normaliser : retirer le slash initial s'il existe
-  const cleanPath = path.replace(/^\/+/, '');
-  const url = `https://api.jikan.moe/v4/${cleanPath}`;
-
-  for (let i = 0; i < retries; i++) {
-    try {
-      const res = await fetch(url, { signal: AbortSignal.timeout(4000) });
-      if (res.status === 429) {
-        // Rate-limit Jikan : attente exponentielle
-        await new Promise(r => setTimeout(r, (i + 1) * 1500));
-        continue;
-      }
-      if (!res.ok) throw new Error(`Jikan ${res.status}`);
-      return await res.json();
-    } catch (e) {
-      if (i === retries - 1) throw e;
-      await new Promise(r => setTimeout(r, 1000));
-    }
+function tooMany(req) {
+  const ip = String(req.headers?.['x-real-ip'] || req.headers?.['x-forwarded-for'] || '').split(',')[0].trim();
+  if (!ip) return false;
+  const now = Date.now();
+  let h = hits.get(ip);
+  if (!h || now - h.start >= 60000) {
+    if (hits.size >= 1000) hits.clear();
+    hits.set(ip, h = { start: now, n: 0 });
   }
-  throw new Error('Jikan rate limited');
+  return ++h.n > PER_IP_PER_MIN;
 }
 
 export default async function handler(req, res) {
   if (applyCors(req, res, 'GET')) return;
-
   if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed' });
 
-  const path = req.query.path;
+  res.setHeader('Cache-Control', 'no-store');
+  if (req.headers?.['sec-fetch-site'] === 'cross-site') return res.status(403).json({ error: 'Forbidden' });
+  if (tooMany(req)) {
+    res.setHeader('Retry-After', '60');
+    return res.status(429).json({ error: 'Too many requests' });
+  }
+  const path = req.query.path; // borné et validé par normalizePath
   if (typeof path !== 'string' || !path) return res.status(400).json({ error: 'Missing path' });
-  if (path.length > 300 || /\.\.|%2e|%2f|%5c/i.test(path)) return res.status(400).json({ error: 'Invalid path' });
-
-  // Whitelist permissive : lettres, chiffres, /, ?, =, &, -, _, ., %, virgule, deux-points
-  if (!/^[\w\/\-\?\=\&\.\,\:\%]+$/.test(path)) {
-    return res.status(400).json({ error: 'Invalid path' });
-  }
-
-  // Cache hit
-  const cached = CACHE.get(path);
-  if (cached && Date.now() - cached.ts < CACHE_TTL_MS) {
-    res.setHeader('X-Cache', 'HIT');
-    return res.json(cached.data);
-  }
+  if (!normalizePath(path)) return res.status(400).json({ error: 'Invalid path' });
 
   try {
-    const data = await fetchJikan(path);
-    CACHE.set(path, { data, ts: Date.now() });
-
-    // Éviction LRU simple
-    if (CACHE.size > MAX_CACHE_ENTRIES) {
-      const oldest = [...CACHE.entries()].sort((a, b) => a[1].ts - b[1].ts)[0][0];
-      CACHE.delete(oldest);
-    }
-
-    res.setHeader('X-Cache', 'MISS');
-    res.json(data);
+    const data = await providerGet(path);
+    res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=600, stale-while-revalidate=3600');
+    return res.json(data);
   } catch (e) {
-    console.error('[jikan]', e.message);
-    res.status(502).json({ error: 'Jikan upstream error' });
+    const status = e instanceof ProviderError ? e.status : 502;
+    console.error('[anime-provider]', status, e.message);
+    if (status === 429) res.setHeader('Retry-After', String(e.retryAfter || 2));
+    return res.status([404, 429].includes(status) ? status : 502).json({ error: 'Upstream error' });
   }
 }

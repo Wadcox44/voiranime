@@ -3,6 +3,7 @@
 <head> 
   <meta charset="UTF-8"/>
   <script src="js/env.js"></script>
+  <script src="js/anime-data.js"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>VoirAnime — Catalogue</title>
   <link rel="stylesheet" href="style.css"/>
@@ -514,7 +515,6 @@
 (function(){
 'use strict';
 
-const API = 'https://api.jikan.moe/v4';
 const PER_PAGE = 24;
 
 /* ── State ── */
@@ -555,47 +555,8 @@ function toggleFav(id, title, img) {
   return idx === -1;
 }
 
-/* ── Jikan fetch avec cache ── */
-const CACHE_TTL = 5 * 60 * 1000;
-let _queue = Promise.resolve();
-let _lastReq = 0;
-
-async function jikanFetch(endpoint) {
-  const key = `jikan_cache_${endpoint}`;
-  try {
-    const c = sessionStorage.getItem(key);
-    if (c) {
-      const { data, ts } = JSON.parse(c);
-      if (Date.now() - ts < CACHE_TTL) return data;
-      sessionStorage.removeItem(key);
-    }
-  } catch(_){}
-
-  return (_queue = _queue.then(async () => {
-    const now = Date.now();
-    const elapsed = now - _lastReq;
-    if (elapsed < 400) await new Promise(r => setTimeout(r, 400 - elapsed));
-
-    for (let i = 0; i < 3; i++) {
-      try {
-        _lastReq = Date.now();
-        const res = await fetch(`${API}${endpoint}`);
-        if (res.status === 429) {
-          await res.text().catch(()=>{});
-          await new Promise(r => setTimeout(r, 2000 * (i+1)));
-          continue;
-        }
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = await res.json();
-        try { sessionStorage.setItem(key, JSON.stringify({ data, ts: Date.now() })); } catch(_){}
-        return data;
-      } catch(e) {
-        if (i === 2) throw e;
-        await new Promise(r => setTimeout(r, 800));
-      }
-    }
-  }));
-}
+/* ── Données anime : module commun js/anime-data.js ── */
+const jikanFetch = (endpoint) => window.VA_DATA.get(endpoint);
 
 /* ── Build card ── */
 function buildCard(anime) {
