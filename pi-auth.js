@@ -11,13 +11,17 @@
   const CLICK_TIMEOUT = 120000;   // laisse le temps de lire la demande d'autorisation
 
   const isPiBrowser = /PiBrowser/i.test(navigator.userAgent);
+  // Le Sandbox de bureau affiche l'application dans un cadre : ce n'est pas une preuve d'identité
+  const embedded = !!window.parent && window.parent !== window;
   const enabled = !!window.VA_ENV?.pi.enabled;
-  const available = isPiBrowser && enabled;
+  // Hors production, la capacité Sandbox n'est connue qu'après réponse du serveur
+  const checking = !enabled && window.VA_ENV?.isProduction === false && !!window.VA_ENV.resolvePi;
+  let available = isPiBrowser && enabled;
 
   let token = null;
   let pending = null;
   let generation = 0;             // invalide les réponses arrivées après une déconnexion
-  let state = available ? 'signed_out' : (enabled ? 'outside_pi' : 'disabled');
+  let state = checking ? 'checking' : available ? 'signed_out' : (enabled ? 'outside_pi' : 'disabled');
   let user = null;
   let sdkLoading = null;
 
@@ -85,6 +89,7 @@
         cache: 'no-store',
         headers: { Authorization: `Bearer ${auth.accessToken}` },
       }), SILENT_TIMEOUT);
+      if (res.status === 401 && mine === generation) pref.set(false);   // jeton refusé : pas de relance
       if (!res.ok) throw new Error('SERVER');
       const data = await res.json();
       if (mine !== generation || typeof data?.username !== 'string' || !data.username) throw new Error('SERVER');
@@ -133,6 +138,7 @@
       if (res.status === 401 && token === used) {
         generation++;
         token = null;
+        pref.set(false);
         window.VA_clearPremiumCache?.();
         setState('error');
       }
@@ -169,6 +175,10 @@
     } else if (state === 'connecting') {
       label.textContent = text('auth.connecting', 'Connexion à Pi…');
       button(text('auth.cancel', 'Annuler'), () => window.piAuth.logout());
+    } else if (state === 'checking') {
+      label.textContent = text('auth.checking', 'Vérification de la connexion Pi…');
+    } else if (state === 'outside_sandbox') {
+      label.textContent = text('auth.sandbox', 'Test Sandbox : ouvre l’adresse Sandbox fournie par le portail Pi.');
     } else if (state === 'outside_pi') {
       label.textContent = text('auth.outside', 'Compte gratuit : ouvre VoirAnime dans Pi Browser pour te connecter.');
     } else if (state === 'disabled') {
@@ -182,9 +192,18 @@
     box.appendChild(note);
   }
 
+  function resume() {
+    if (available && pref.get()) connect({ silent: true });
+  }
+
   function start() {
     render();
-    if (available && pref.get()) connect({ silent: true });
+    if (!checking) return resume();
+    window.VA_ENV.resolvePi().then((config) => {
+      available = config.enabled && (isPiBrowser || embedded);
+      setState(available ? 'signed_out' : config.enabled ? 'outside_sandbox' : 'disabled');
+      resume();
+    });
   }
 
   // Déconnexion dans un autre onglet ou avant un retour arrière

@@ -63,6 +63,21 @@ export function serviceAllowed(service) {
     && firebaseCredentials() !== null;
 }
 
+// Seule adresse admise pour le test Sandbox (alias stable de la branche dev, aussi dans js/env.js)
+const SANDBOX_HOST = 'voiranime-git-dev-wadcoxs-projects.vercel.app';
+
+// Test Pi Sandbox : Preview de la branche dev uniquement, fermé sauf PI_SANDBOX_ENABLED=true,
+// avec Firebase de développement vérifié. La requête doit être servie sous l'alias stable
+// (en-tête Host, utilisé par Vercel pour le routage ; x-forwarded-host ignoré).
+// Restriction de routage, pas une authentification. Sans effet en production.
+export function piSandboxEnabled(req) {
+  return envName() === 'development'
+    && process.env.PI_SANDBOX_ENABLED === 'true'
+    && appOrigin() === `https://${SANDBOX_HOST}`
+    && req?.headers?.host === SANDBOX_HOST
+    && serviceAllowed('data');
+}
+
 // À appeler en tête de handler : initialise Firebase ou répond 503
 export function requireService(res, service) {
   if (serviceAllowed(service)) {

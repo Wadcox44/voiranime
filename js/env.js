@@ -5,6 +5,8 @@
   'use strict';
 
   const PRODUCTION_ORIGIN = 'https://voir-anime.vercel.app';
+  // Seule adresse admise pour le test Pi Sandbox (voir aussi api/_env.js)
+  const SANDBOX_ORIGIN = 'https://voiranime-git-dev-wadcoxs-projects.vercel.app';
 
   const origin = window.location.origin;
   const isProduction = origin === PRODUCTION_ORIGIN;
@@ -12,10 +14,8 @@
   // Paiements désactivés tant qu'ils ne sont pas sécurisés (voir aussi api/_env.js)
   const payments = Object.freeze({ subscriptions: false, donations: false });
 
-  const pi = Object.freeze({
-    enabled: isProduction,   // DEV : inactif tant que non validé
-    sandbox: false,          // Mainnet (domaine de production uniquement)
-  });
+  // Production : Mainnet. Ailleurs : inactif, sauf test Sandbox confirmé par le serveur DEV.
+  let pi = Object.freeze({ enabled: isProduction, sandbox: false });
 
   // Ancienne identité locale non vérifiée : invalidée
   try { window.localStorage.removeItem('pi_user'); } catch {}
@@ -26,7 +26,11 @@
     if (isProduction) return Promise.resolve(origin);
     resolved = resolved || window.fetch(origin + '/api/environment', { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : null))
-      .then((d) => (d && d.name === 'development' && d.origin === origin ? origin : null))
+      .then((d) => {
+        if (!d || d.name !== 'development' || d.origin !== origin) return null;
+        if (origin === SANDBOX_ORIGIN && d.piSandbox === true) pi = Object.freeze({ enabled: true, sandbox: true });
+        return origin;
+      })
       .catch(() => null);
     return resolved;
   }
@@ -34,7 +38,12 @@
   window.VA_ENV = Object.freeze({
     isProduction,
     payments,
-    pi,
+    get pi() { return pi; },
+
+    // Configuration Pi définitive (attend la confirmation du serveur hors production)
+    resolvePi() {
+      return isProduction ? Promise.resolve(pi) : resolveOrigin().then(() => pi);
+    },
 
     // Requête API en URL absolue (Pi Browser), uniquement vers une origine validée
     async fetch(path, options) {

@@ -44,7 +44,7 @@ export default async function handler(req, res) {
   if (tooMany(req)) return res.status(429).json({ error: 'TOO_MANY_REQUESTS' });
   if (!requireService(res, 'data')) return;
 
-  const me = await requirePiUser(req, res);
+  const me = await requirePiUser(req, res, { allowSandbox: true });
   if (!me) return;
   if (!me.username) return res.status(401).json({ error: 'UNAUTHORIZED' });
 

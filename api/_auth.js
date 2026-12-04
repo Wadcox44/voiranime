@@ -2,7 +2,7 @@
 // Seule source de vérité : GET /v2/me avec le jeton du visiteur. Tout doute = refus.
 // Le jeton n'est jamais journalisé, stocké ni mis en cache.
 
-import { envName } from './_env.js';
+import { envName, appOrigin, piSandboxEnabled } from './_env.js';
 
 const PI_ME = 'https://api.minepi.com/v2/me';
 const TIMEOUT_MS = 5000;
@@ -14,9 +14,11 @@ function deny(res, status, error) {
 }
 
 // Retourne { uid, username } ou null (la réponse d'erreur est alors déjà envoyée)
-export async function requirePiUser(req, res) {
-  // Authentification réelle en production uniquement tant que DEV n'est pas validé
-  if (envName() !== 'production') return deny(res, 503, 'AUTH_DISABLED');
+// allowSandbox : réservé à /api/account ; les autres routes restent en production uniquement.
+export async function requirePiUser(req, res, { allowSandbox = false } = {}) {
+  // Hors production : seulement le test Sandbox activé, depuis l'origine DEV exacte
+  const sandbox = allowSandbox && piSandboxEnabled(req) && req.headers.origin === appOrigin();
+  if (envName() !== 'production' && !sandbox) return deny(res, 503, 'AUTH_DISABLED');
 
   const match = /^Bearer ([A-Za-z0-9._~+\/=-]{10,2048})$/.exec(req.headers?.authorization || '');
   if (!match) return deny(res, 401, 'UNAUTHORIZED');
