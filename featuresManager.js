@@ -48,10 +48,10 @@ async function VA_initFeatures(piUserId) {
   }
 
   try {
-    const url = piUserId
-      ? `/api/features?piUserId=${encodeURIComponent(piUserId)}`
-      : '/api/features';
-    const res  = await window.VA_ENV.fetch(url);
+    // Identité : jeton Pi en en-tête quand disponible, jamais un identifiant dans l'URL
+    let res;
+    try { res = await window.piAuth.authFetch('/api/features'); }
+    catch { res = await window.VA_ENV.fetch('/api/features'); }
     const data = await res.json();
 
     _features  = data.features  || {};

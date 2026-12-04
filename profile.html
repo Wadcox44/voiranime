@@ -1834,10 +1834,10 @@
     })();
     if (!piUser || !piUser.uid) { showToast('Connexion Pi requise'); return; }
     if (!confirm("Annuler l'abonnement ?\nTu gardes l'accès jusqu'à la date d'expiration.")) return;
-    window.VA_ENV.fetch('/api/premium', {
+    (window.piAuth?.authFetch ? window.piAuth.authFetch.bind(window.piAuth) : window.VA_ENV.fetch)('/api/premium', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'cancel', piUserId: piUser.uid }),
+      body: JSON.stringify({ action: 'cancel' }),
     }).then(function(r) { return r.json(); }).then(function(data) {
       if (data.ok) {
         window.VA_clearPremiumCache && window.VA_clearPremiumCache();

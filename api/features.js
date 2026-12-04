@@ -1,6 +1,6 @@
 // api/features.js
 // Feature flags Free vs Premium par utilisateur
-// GET /api/features?piUserId=xxx  (piUserId optionnel)
+// GET /api/features  (Authorization: Bearer <jeton Pi> optionnel)
 //
 // Retourne :
 // {
@@ -26,6 +26,7 @@ import { requireService, FEATURES } from './_env.js';
 import { getFirestore }                  from 'firebase-admin/firestore';
 import { checkRateLimit }                from './_rateLimit.js';
 import { applyCors } from './_http.js';
+import { requirePiUser } from './_auth.js';
 
 
 // ── Définition des features ───────────────────────────────────────────────────
@@ -110,13 +111,18 @@ export default async function handler(req, res) {
 
   if (!requireService(res, 'data')) return;
 
-  // Rate limiting : 60 requêtes/minute par IP
-  const limited = await checkRateLimit(req, 'features', 60, 60);
-  if (limited) return res.status(429).json({ error: 'Too many requests', retryAfter: 60 });
+  // Réponse anonyme : identique pour tous, sans accès Firestore.
+  // Personnalisation uniquement avec Premium actif ET jeton Pi vérifié.
+  let piUserId = null;
+  if (FEATURES.premium && req.headers?.authorization) {
+    if (await checkRateLimit(req, 'features', 60, 60, { failClosed: true })) return res.status(429).json({ error: 'Too many requests', retryAfter: 60 });
+    const user = await requirePiUser(req, res);
+    if (!user) return;
+    piUserId = user.uid;
+  } else if (req.headers?.authorization || req.query?.piUserId) {
+    res.setHeader('Cache-Control', 'no-store');
+  }
 
-  // Premium coupé : identifiant client ignoré, aucune lecture de compte
-  if (req.query?.piUserId) res.setHeader('Cache-Control', 'no-store');
-  const piUserId = FEATURES.premium ? req.query?.piUserId : null;
 
   try {
     let isPremium = false;
@@ -150,6 +156,6 @@ export default async function handler(req, res) {
 
   } catch(e) {
     console.error('[features]', e);
-    return res.status(500).json({ error: 'Server error', message: e.message });
+    return res.status(500).json({ error: 'Server error' });
   }
 }

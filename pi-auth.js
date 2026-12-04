@@ -14,6 +14,10 @@ if (!isPiBrowser || !hasPiSDK || !piEnabled) {
   window.piAuth = {
     user: null,
 
+    authFetch() {
+      return Promise.reject(new Error('Authentification Pi indisponible'));
+    },
+
     init() {
       return null;
     },
@@ -37,15 +41,31 @@ if (!isPiBrowser || !hasPiSDK || !piEnabled) {
    MODE PI BROWSER (ACTIF)
 ════════════════════════════════ */
 else {
+  // Jeton gardé en mémoire de la page uniquement : jamais dans localStorage, l'URL ou les journaux.
+  // Chaque page se ré-authentifie ; le serveur vérifie le jeton auprès de Pi.
+  let accessToken = null;
+  let pending = null;
+
   window.piAuth = {
     user: null,
+
+    // Requête API authentifiée ; échoue si aucun jeton n'a été obtenu
+    async authFetch(path, options = {}) {
+      if (pending) await pending;
+      if (!accessToken) throw new Error('Authentification Pi requise');
+      return window.VA_ENV.fetch(path, {
+        ...options,
+        headers: { ...(options.headers || {}), Authorization: `Bearer ${accessToken}` },
+      });
+    },
 
     init() {
       if (typeof Pi === "undefined") return;
 
       try {
         window.VA_ENV.initPi();
-        return this.authenticate();
+        pending = this.authenticate();
+        return pending;
       } catch (e) {
         console.warn("[Pi Auth] init error:", e);
         return null;
@@ -59,6 +79,8 @@ else {
           () => {}
         );
 
+        accessToken = auth.accessToken || null;
+
         this.user = {
           username: auth.user.username,
           uid: auth.user.uid
@@ -67,15 +89,12 @@ else {
         localStorage.setItem("pi_user", JSON.stringify(this.user));
 
         // Enregistrer le visiteur (crée doc free si nouveau)
-        window.VA_ENV.fetch("/api/premium", {
+        // pending est résolu après ce bloc : appel différé pour ne pas s'attendre soi-même
+        setTimeout(() => this.authFetch("/api/premium", {
           method:  "POST",
           headers: { "Content-Type": "application/json" },
-          body:    JSON.stringify({
-            action:     "register",
-            piUserId:   this.user.uid,
-            piUsername: this.user.username,
-          }),
-        }).catch(() => {}); // silencieux — non bloquant
+          body:    JSON.stringify({ action: "register" }),
+        }).catch(() => {}), 0); // silencieux — non bloquant
 
         return this.user;
       } catch (e) {

@@ -15,6 +15,8 @@ import { sendAlert }                     from './_alerts.js';
 import { checkRateLimit, cleanRateLimits } from './_rateLimit.js';
 import { FieldValue }                     from 'firebase-admin/firestore';
 import { applyCors } from './_http.js';
+import { bearerMatches } from './_secret.js';
+import { requirePiUser } from './_auth.js';
 
 const PRICES = { monthly: 2.49, annual: 24.99, don: 0 };
 
@@ -238,8 +240,7 @@ async function actionRead(piUserId, { notifId }) {
   return [200, { ok: true }];
 }
 
-async function actionGenerate(secret) {
-  if (CRON_SECRET && secret !== CRON_SECRET) return [401, { error: 'Unauthorized' }];
+async function actionGenerate() {
 
   // Limite 100 users/run pour éviter le timeout Vercel
   const BATCH_LIMIT = 100;
@@ -265,7 +266,7 @@ async function actionGenerate(secret) {
   }
 
   // Expiration automatique après génération
-  const expireResult = await actionExpire(secret, { _internal: true });
+  const expireResult = await actionExpire();
   const expired = expireResult[1]?.expired || 0;
 
   // Alerte si paiements à réparer
@@ -293,10 +294,7 @@ async function actionGenerate(secret) {
 }
 
 /* ── Expiration automatique ── */
-async function actionExpire(secret, opts = {}) {
-  if (!opts._internal && CRON_SECRET && secret !== CRON_SECRET) {
-    return [401, { error: 'Unauthorized' }];
-  }
+async function actionExpire() {
 
   const now  = Date.now();
   let expired = 0, errors = 0;
@@ -355,24 +353,26 @@ export default async function handler(req, res) {
     let status, body;
 
     if (req.method === 'GET') {
-      const { piUserId } = req.query;
-      if (!piUserId) return res.status(400).json({ error: 'piUserId required' });
-      const limited = await checkRateLimit(req, 'notifications', 60, 60);
-      if (limited) return res.status(429).json({ error: 'Too many requests', retryAfter: 60 });
-      [status, body] = await actionGet(piUserId);
+      if (await checkRateLimit(req, 'notifications', 60, 60, { failClosed: true })) return res.status(429).json({ error: 'Too many requests', retryAfter: 60 });
+      const user = await requirePiUser(req, res);
+      if (!user) return;
+      [status, body] = await actionGet(user.uid);
 
     } else if (req.method === 'POST') {
-      const { action, piUserId, ...params } = req.body || {};
-      const secret = req.headers['x-cron-secret'] || params.secret;
+      const { action, notifId } = req.body || {};
 
-      if (action === 'generate') {
-        [status, body] = await actionGenerate(secret);
-      } else if (action === 'expire') {
-        [status, body] = await actionExpire(secret);
+      if (action === 'generate' || action === 'expire') {
+        // Tâches planifiées : secret en en-tête uniquement, secret absent = refus
+        if (!bearerMatches(req, CRON_SECRET)) return res.status(401).json({ error: 'Unauthorized' });
+        [status, body] = action === 'generate' ? await actionGenerate() : await actionExpire();
+      } else if (action === 'read') {
+        if (notifId && !/^[A-Za-z0-9_-]{1,128}$/.test(notifId)) return res.status(400).json({ error: 'Invalid notifId' });
+        if (await checkRateLimit(req, 'notifications-write', 30, 60, { failClosed: true })) return res.status(429).json({ error: 'Too many requests', retryAfter: 60 });
+        const user = await requirePiUser(req, res);
+        if (!user) return;
+        [status, body] = await actionRead(user.uid, { notifId });
       } else {
-        if (!piUserId) return res.status(400).json({ error: 'piUserId required' });
-        if (action === 'read') [status, body] = await actionRead(piUserId, params);
-        else return res.status(400).json({ error: 'Unknown action' });
+        return res.status(400).json({ error: 'Unknown action' });
       }
     } else {
       return res.status(405).json({ error: 'Method not allowed' });

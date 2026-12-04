@@ -163,7 +163,7 @@
   };
 
   function _fetchStatus(piUserId, background) {
-    window.VA_ENV.fetch('/api/premium?piUserId=' + encodeURIComponent(piUserId))
+    (window.piAuth?.authFetch ? window.piAuth.authFetch.bind(window.piAuth) : window.VA_ENV.fetch)('/api/premium')
       .then(function(r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
       .then(function(data) {
         var wasReady   = _ready;

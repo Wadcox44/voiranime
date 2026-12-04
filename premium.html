@@ -650,10 +650,10 @@ async function confirmCancel() {
   errEl.textContent = '';
 
   try {
-    var body = { action: 'cancel', piUserId: piUserId, reason: reason };
+    var body = { action: 'cancel', reason: reason };
     if (reason === 'other_service' && otherSvc) body.otherService = otherSvc;
 
-    var res  = await window.VA_ENV.fetch('/api/premium', {
+    var res  = await (window.piAuth?.authFetch ? window.piAuth.authFetch.bind(window.piAuth) : window.VA_ENV.fetch)('/api/premium', {
       method:  'POST',
       headers: { 'Content-Type': 'application/json' },
       body:    JSON.stringify(body),

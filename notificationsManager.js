@@ -54,7 +54,7 @@ async function fetchNotifications(piUserId) {
   if (cached) return cached;
 
   // 2. Sinon appeler le serveur
-  const res = await window.VA_ENV.fetch(`/api/notifications?action=get&piUserId=${encodeURIComponent(piUserId)}`);
+  const res = await (window.piAuth?.authFetch ? window.piAuth.authFetch.bind(window.piAuth) : window.VA_ENV.fetch)('/api/notifications?action=get');
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const data = await res.json();
 
@@ -64,10 +64,10 @@ async function fetchNotifications(piUserId) {
 
 async function markRead(piUserId, notifId = null) {
   clearCache(); // invalider le cache immédiatement
-  await window.VA_ENV.fetch('/api/notifications', {
+  await (window.piAuth?.authFetch ? window.piAuth.authFetch.bind(window.piAuth) : window.VA_ENV.fetch)('/api/notifications', {
     method:  'POST',
     headers: { 'Content-Type': 'application/json' },
-    body:    JSON.stringify({ action: 'read', piUserId, notifId }),
+    body:    JSON.stringify({ action: 'read', notifId }),
   });
 }
 

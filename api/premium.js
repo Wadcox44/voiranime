@@ -12,6 +12,7 @@ import { getFirestore, Timestamp, FieldValue } from 'firebase-admin/firestore';
 import { getUser, requirePremium, registerUser } from './_userHelper.js';
 import { checkRateLimit }                   from './_rateLimit.js';
 import { applyCors } from './_http.js';
+import { requirePiUser } from './_auth.js';
 
 
 let db; // initialisé après validation de l'environnement
@@ -178,14 +179,13 @@ export default async function handler(req, res) {
   if (!requireService(res, 'premium')) return;
   db = getFirestore();
 
-  // GET rapide pour status (utilisé par le client au chargement)
+  // GET rapide pour status : identité issue du jeton, jamais de la requête
   if (req.method === 'GET') {
-    const { piUserId } = req.query;
-    // Rate limiting : 60 requêtes/minute par IP
-    const limited = await checkRateLimit(req, 'premium', 60, 60);
-    if (limited) return res.status(429).json({ error: 'Too many requests', retryAfter: 60 });
-    const [status, body] = await actionStatus(piUserId).catch(e => {
-      console.error('[premium GET]', e);
+    if (await checkRateLimit(req, 'premium', 60, 60, { failClosed: true })) return res.status(429).json({ error: 'Too many requests', retryAfter: 60 });
+    const user = await requirePiUser(req, res);
+    if (!user) return;
+    const [status, body] = await actionStatus(user.uid).catch(e => {
+      console.error('[premium GET]', e.message);
       return [500, { error: 'Server error' }];
     });
     return res.status(status).json(body);
@@ -193,8 +193,14 @@ export default async function handler(req, res) {
 
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
 
-  const { action, piUserId, ...params } = req.body || {};
+  const { action, piUserId: _ignored, piUsername: _ignoredName, ...params } = req.body || {};
   if (!action) return res.status(400).json({ error: 'action required: activate|status|cancel|register' });
+
+  if (await checkRateLimit(req, 'premium-write', 30, 60, { failClosed: true })) return res.status(429).json({ error: 'Too many requests', retryAfter: 60 });
+  const user = await requirePiUser(req, res);
+  if (!user) return;
+  const piUserId = user.uid;
+  params.piUsername = user.username;
 
   try {
     let status, body;

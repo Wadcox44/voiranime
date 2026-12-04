@@ -21,6 +21,7 @@ import { sendAlert } from './_alerts.js';
 import { getFirestore, FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { checkRateLimit } from './_rateLimit.js';
 import { applyCors } from './_http.js';
+import { requirePiUser } from './_auth.js';
 
 const ADMIN_SECRET   = process.env.ADMIN_SECRET;
 const RESEND_API_KEY = process.env.RESEND_API_KEY;
@@ -303,27 +304,41 @@ const PRIORITY_LABELS = { low: '🟢 Faible', medium: '🟡 Normale', high: '�
 
 async function actionContact(req, res) {
   // ── Rate limit : 3 messages / heure par IP ─────────────────────────────
-  const limited = await checkRateLimit(req, 'contact', 3, 3600);
+  const limited = await checkRateLimit(req, 'contact', 3, 3600, { failClosed: true });
   if (limited) {
     return res.status(429).json({ error: 'Trop de messages envoyés. Réessaie dans 1h.' });
   }
 
-  const {
-    subject, message, priority = 'low',
-    piUserId, piUsername,
-    firstname, lastname, email,
-    anime,
-  } = req.body || {};
+  const body = req.body || {};
+  const text = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+  const esc  = (v) => String(v).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+  const oneLine = (v) => v.replace(/[\r\n]+/g, ' ');
+
+  // Utilisateur Pi seulement si un jeton est fourni ET vérifié
+  let user = null;
+  if (req.headers?.authorization) {
+    user = await requirePiUser(req, res);
+    if (!user) return;
+  }
+  const subject   = text(body.subject, 64);
+  const priority  = ['low', 'medium', 'high'].includes(body.priority) ? body.priority : 'low';
+  const message   = typeof body.message === 'string' ? body.message : '';
+  const piUserId   = user?.uid || null;
+  const piUsername = user?.username || null;
+  const firstname = oneLine(text(body.firstname, 80));
+  const lastname  = oneLine(text(body.lastname, 80));
+  const email     = text(body.email, 200);
+  const anime     = text(body.anime, 200);
 
   // ── Validation ─────────────────────────────────────────────────────────
-  const isPiUser = !!piUserId;
-  if (!isPiUser && (!firstname?.trim() || !lastname?.trim() || !email?.trim())) {
+  const isPiUser = !!user;
+  if (!isPiUser && (!firstname || !lastname || !/^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(email))) {
     return res.status(400).json({ error: 'Prénom, nom et email requis.' });
   }
   if (!CONTACT_SUBJECTS.includes(subject)) {
     return res.status(400).json({ error: 'Sujet invalide.' });
   }
-  const msgClean = message?.trim();
+  const msgClean = message.trim();
   if (!msgClean || msgClean.length < 10) {
     return res.status(400).json({ error: 'Message trop court (min 10 caractères).' });
   }
@@ -340,8 +355,8 @@ async function actionContact(req, res) {
   // ── Construire l'email ─────────────────────────────────────────────────
   const now       = new Date().toLocaleString('fr-FR', { timeZone: 'Europe/Paris' });
   const fromLabel = isPiUser
-    ? `@${piUsername || piUserId}`
-    : `${firstname} ${lastname} &lt;${email}&gt;`;
+    ? esc(`@${piUsername || piUserId}`)
+    : `${esc(firstname)} ${esc(lastname)} &lt;${esc(email)}&gt;`;
   const subjectLabel  = SUBJECT_LABELS[subject] || subject;
   const priorityLabel = PRIORITY_LABELS[priority] || priority;
   const priorityColor = priority === 'high' ? '#ef4444' : priority === 'medium' ? '#f59e0b' : '#22c55e';
@@ -356,19 +371,19 @@ async function actionContact(req, res) {
           <td style="padding:10px 14px;color:#64748b;width:140px">Expéditeur</td>
           <td style="padding:10px 14px;font-weight:700;color:#0f172a">${fromLabel}</td>
         </tr>
-        ${isPiUser ? `<tr><td style="padding:10px 14px;color:#64748b">Pi UID</td><td style="padding:10px 14px;font-family:monospace;font-size:12px;color:#7c4dff">${piUserId}</td></tr>` : `<tr><td style="padding:10px 14px;color:#64748b">Email</td><td style="padding:10px 14px"><a href="mailto:${email}" style="color:#7c4dff">${email}</a></td></tr>`}
+        ${isPiUser ? `<tr><td style="padding:10px 14px;color:#64748b">Pi UID</td><td style="padding:10px 14px;font-family:monospace;font-size:12px;color:#7c4dff">${esc(piUserId)}</td></tr>` : `<tr><td style="padding:10px 14px;color:#64748b">Email</td><td style="padding:10px 14px"><a href="mailto:${esc(email)}" style="color:#7c4dff">${esc(email)}</a></td></tr>`}
         <tr>
           <td style="padding:10px 14px;color:#64748b">Sujet</td>
           <td style="padding:10px 14px;font-weight:600">${subjectLabel}</td>
         </tr>
-        ${anime ? `<tr><td style="padding:10px 14px;color:#64748b">Anime</td><td style="padding:10px 14px">${anime}</td></tr>` : ''}
+        ${anime ? `<tr><td style="padding:10px 14px;color:#64748b">Anime</td><td style="padding:10px 14px">${esc(anime)}</td></tr>` : ''}
         <tr>
           <td style="padding:10px 14px;color:#64748b">Urgence</td>
           <td style="padding:10px 14px;font-weight:700;color:${priorityColor}">${priorityLabel}</td>
         </tr>
       </table>
 
-      <div style="background:#fff;border-radius:8px;padding:16px;font-size:14px;line-height:1.7;color:#1e293b;white-space:pre-wrap">${msgClean.replace(/</g,'&lt;').replace(/>/g,'&gt;')}</div>
+      <div style="background:#fff;border-radius:8px;padding:16px;font-size:14px;line-height:1.7;color:#1e293b;white-space:pre-wrap">${esc(msgClean)}</div>
 
       <hr style="margin:24px 0;border:none;border-top:1px solid #e2e8f0"/>
       <p style="font-size:12px;color:#94a3b8;margin:0">
