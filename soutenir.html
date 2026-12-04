@@ -205,6 +205,12 @@
     </div>
   </div>
 
+  <div class="va-beta-info va-donations-off">
+    <p data-i18n="support.unavailable">Les dons sont temporairement indisponibles. Aucun paiement n'est demandé.</p>
+    <p data-i18n="contact.intro">Une question, un bug ou une suggestion ? Écris-nous par e-mail :</p>
+    <a href="mailto:voiranime.admin@gmail.com">voiranime.admin@gmail.com</a>
+  </div>
+
   <!-- ── CARD DON ── -->
   <div class="support-card">
 
@@ -301,7 +307,7 @@ window.addEventListener('load', function() {
       document.getElementById('payBtnLabel').textContent = 'Envoyer ' + v + ' Pi via Pi Wallet';
     }
   };
-  if (typeof window.Pi !== 'undefined') {
+  if (window.VA_ENV.payments.donations && typeof window.Pi !== 'undefined') {
     try { piReady = window.VA_ENV.initPi(); } catch(e) {}
   }
 });

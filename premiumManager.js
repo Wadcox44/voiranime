@@ -13,6 +13,18 @@
 (function() {
   'use strict';
 
+  // Bêta sans Premium : personne n'est Premium, aucune requête, aucune invitation
+  if (!window.VA_ENV?.premium) {
+    const none = Object.freeze({ isPremium: false, subscriptionStatus: 'none' });
+    window.VA_isPremium = () => false;
+    window.VA_getPremiumData = () => none;
+    window.VA_onPremiumReady = (cb) => { try { cb(none); } catch {} };
+    window.VA_clearPremiumCache = () => { try { sessionStorage.removeItem('VoirAnime_premiumStatus'); } catch {} };
+    window.VA_initPremium = window.VA_refreshPremium = window.VA_showUpgradePrompt = () => {};
+    window.VA_clearPremiumCache();
+    return;
+  }
+
   const CACHE_KEY   = 'VoirAnime_premiumStatus';
   const CACHE_TTL   = 5 * 60 * 1000; // 5 min
 

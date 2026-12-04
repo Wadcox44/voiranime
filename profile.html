@@ -1670,6 +1670,7 @@
   };
 
   function renderSubscriptionStatus() {
+    if (!window.VA_ENV?.premium) return;
     function _tryPremium() {
       if (window.VA_onPremiumReady) {
         window.VA_onPremiumReady(function(status) {
@@ -2029,6 +2030,7 @@
 
     /* ── Stats Premium ── */
   async function renderPremiumStats() {
+    if (!window.VA_ENV?.premium) return;
     var section       = document.getElementById('persoStatsContent');
     var teaserSection = document.getElementById('persoTeaserPanel');
     // Legacy — forcer hide
@@ -2423,6 +2425,7 @@
   }
 
   async function renderUpcomingReleases() {
+    if (!window.VA_ENV?.premium) return;
     var section = el('upcomingSection');
     if (!section) return;
 
@@ -2960,7 +2963,7 @@ document.addEventListener('DOMContentLoaded', function(){
     </form>
   </div>
 </div>
-<script src="contact-modal.js"></script>
+<!-- contact-modal.js non chargé : contact par e-mail (contact.html) -->
 
 </body>
 </html>

@@ -14,6 +14,14 @@
   // Paiements désactivés tant qu'ils ne sont pas sécurisés (voir aussi api/_env.js)
   const payments = Object.freeze({ subscriptions: false, donations: false });
 
+  // Bêta gratuite : offres et contenus Premium masqués (code conservé ; aucun droit accordé)
+  const premium = false;
+  const root = window.document && window.document.documentElement;
+  if (root && root.classList) {
+    if (!premium) root.classList.add('va-no-premium');
+    if (!payments.donations) root.classList.add('va-no-donations');
+  }
+
   // Production : Mainnet. Ailleurs : inactif, sauf test Sandbox confirmé par le serveur DEV.
   let pi = Object.freeze({ enabled: isProduction, sandbox: false });
 
@@ -38,6 +46,7 @@
   window.VA_ENV = Object.freeze({
     isProduction,
     payments,
+    premium,
     get pi() { return pi; },
 
     // Configuration Pi définitive (attend la confirmation du serveur hors production)

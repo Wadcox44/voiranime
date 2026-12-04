@@ -7255,3 +7255,12 @@ button.npg-cta-annual      { background: linear-gradient(135deg, #f59e0b, var(--
 .va-lib-notice { position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 900; display: flex; align-items: center; gap: 10px; width: max-content; max-width: calc(100vw - 24px); padding: 10px 14px; border-radius: 14px; background: var(--ink3); border: 1px solid var(--b2); color: var(--text); font-size: 0.82rem; box-shadow: 0 6px 20px rgba(0,0,0,0.45); }
 .va-lib-lost { bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
 .va-lib-notice button { min-height: 36px; padding: 6px 12px; border-radius: 18px; border: 1px solid var(--b-violet); background: transparent; color: var(--text); cursor: pointer; }
+
+/* ── Bêta sans Premium ni paiement ── */
+.va-no-premium :is(#section-for-you, #earlyAccessBadge, #forYouPremiumBadge, #forYouPremiumOverlay,
+  .profile-tabs-wrap, #panel-sorties, #panel-perso, #panel-abo, #premiumStatsSection, #premiumTeaserSection,
+  .news-tab-premium, #newsTabPerso, .subpage-premium-note, #favControls, #va-premium-badge, #footerContactModal) { display: none !important; }
+.va-no-donations .support-card, .va-no-donations .support-btn-note { display: none !important; }
+.va-beta-info { max-width: 560px; margin: 20px auto; padding: 20px; text-align: center; border: 1px solid var(--b2); border-radius: 16px; background: var(--ink3); color: var(--text); line-height: 1.6; }
+.va-beta-info a { color: #67e8f9; font-weight: 700; overflow-wrap: anywhere; display: inline-block; padding: 8px 0; }
+html:not(.va-no-donations) .va-donations-off { display: none; }

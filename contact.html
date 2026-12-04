@@ -3,6 +3,8 @@
 <head>
   <meta charset="UTF-8"/>
   <script src="js/env.js"></script>
+  <script src="js/i18n-dict.js"></script>
+  <script src="js/i18n.js"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>Nous contacter — VoirAnime</title>
   <link rel="stylesheet" href="style.css"/>
@@ -599,6 +601,13 @@ body {
 <main class="c-page">
   <div class="c-card">
 
+    <!-- Contact par e-mail (formulaire désactivé pendant la bêta) -->
+    <div class="va-beta-info">
+      <h1 data-i18n="contact.title">Nous contacter</h1>
+      <p data-i18n="contact.intro">Une question, un bug ou une suggestion ? Écris-nous par e-mail :</p>
+      <a href="mailto:voiranime.admin@gmail.com">voiranime.admin@gmail.com</a>
+    </div>
+
     <!-- Écran succès -->
     <div class="c-success-screen" id="cSuccessScreen">
       <div class="c-success-icon">✅</div>
@@ -611,7 +620,7 @@ body {
     </div>
 
     <!-- Formulaire -->
-    <div id="cFormWrap">
+    <div id="cFormWrap" style="display:none" inert>
       <div class="c-header">
         <h1 class="c-title">Nous contacter</h1>
       </div>

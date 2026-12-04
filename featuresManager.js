@@ -37,6 +37,12 @@ function setCache(data) {
 
 /* ── Init ── */
 async function VA_initFeatures(piUserId) {
+  // Bêta sans Premium : aucun drapeau demandé au serveur
+  if (!window.VA_ENV?.premium) {
+    _initDone = true;
+    _readyCbs.splice(0).forEach(cb => cb());
+    return;
+  }
   const cached = getCached();
   if (cached) {
     _features  = cached.features || {};

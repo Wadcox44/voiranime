@@ -20,7 +20,7 @@
   'use strict';
 
   // Hors production validée : aucun mode admin/preview, aucun privilège simulé
-  if (!window.VA_ENV?.isProduction) return;
+  if (!window.VA_ENV?.isProduction || !window.VA_ENV.premium) return;
 
   const STORAGE_KEY  = 'VA_PREVIEW_PREMIUM';
   const ADMIN_KEY    = 'VA_ADMIN_MODE';        // localStorage flag ou username match

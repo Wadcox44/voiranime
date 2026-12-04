@@ -1025,6 +1025,8 @@ badgesEl.innerHTML = badges.join('');
    POUR TOI — Recommandations basées sur l'historique
 ────────────────────────────────────── */
 async function loadForYou() {
+  // Section réservée Premium : masquée pendant la bêta, aucune requête
+  if (!window.VA_ENV?.premium) return;
   const section = el('section-for-you');
   if (!section) return;
 
