@@ -6,6 +6,8 @@
 //
 // Le path peut commencer par '/' (recommandé) ou non, on normalise dans tous les cas.
 
+import { applyCors } from './_http.js';
+
 const CACHE = new Map();
 const CACHE_TTL_MS = 60 * 60 * 1000; // 1h
 const MAX_CACHE_ENTRIES = 500;
@@ -33,14 +35,7 @@ async function fetchJikan(path, retries = 3) {
 }
 
 export default async function handler(req, res) {
-  // CORS — appliqué à toutes les réponses (incluant les hits cache)
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
-
-  if (req.method === 'OPTIONS') {
-    return res.status(204).end();
-  }
+  if (applyCors(req, res, 'GET')) return;
 
   const path = req.query.path;
   if (!path) return res.status(400).json({ error: 'Missing path' });

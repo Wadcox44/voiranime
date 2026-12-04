@@ -2,6 +2,7 @@
 import https from 'https';
 import http from 'http';
 import { URL } from 'url';
+import { applyCors } from './_http.js';
 
 const ALLOWED_DOMAINS = [
   'myanimelist.net',
@@ -86,9 +87,7 @@ function parseRSS(xml, count) {
 }
 
 export default async function handler(req, res) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
-  if (req.method === 'OPTIONS') return res.status(200).end();
+  if (applyCors(req, res, 'GET')) return;
 
   const { url, count = '30' } = req.query || {};
   if (!url) return res.status(400).json({ error: 'missing url param' });

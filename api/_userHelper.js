@@ -120,7 +120,7 @@ const FEATURE_MESSAGES = {
   default:             'This feature requires a Premium subscription.',
 };
 
-export { getUser, requirePremium };
+export { requirePremium };
 
 /* ── registerUser ──────────────────────────────────────────────────────────
    À appeler depuis pi-approve.js ou premium.html au moment du Pi.authenticate().
@@ -138,6 +138,8 @@ export async function registerUser(piUserId, piUsername = '') {
   if (!piUserId) return;
   await getUser(piUserId, { piUsername, registerIfNew: true });
 }
+
+async function requirePremium(piUserId, featureName) {
   if (!piUserId) {
     return { status: 400, body: { error: 'piUserId required' } };
   }

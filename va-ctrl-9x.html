@@ -1114,12 +1114,12 @@ function renderRetention(d) {
   document.getElementById('retentionGrid').innerHTML = [
     card('📅 DAU',   r.dau || 0, 'actifs dans les dernières 24h'),
     card('📆 MAU',   r.mau || 0, 'actifs dans les 30 derniers jours'),
-    card('📊 DAU/MAU', r.dauMauRatio || '—', 'ratio d'engagement · >20% = bon'),
+    card('📊 DAU/MAU', r.dauMauRatio || '—', 'ratio d\'engagement · >20% = bon'),
   ].join('');
 
   document.getElementById('retentionRiskGrid').innerHTML = [
     card('⚠ Annulations en attente', d.users?.willCancelCount || 0, 'premium avec willCancel=true', d.users?.willCancelCount > 0 ? 'yellow' : ''),
-    card('📉 Churners totaux', d.users?.churnedTotal || 0, 'ont eu un abonnement, ne l'ont pas renouvelé', 'red'),
+    card('📉 Churners totaux', d.users?.churnedTotal || 0, 'ont eu un abonnement, ne l\'ont pas renouvelé', 'red'),
   ].join('');
 }
 
@@ -1178,16 +1178,16 @@ function renderBehavior(d) {
 }
 
 const PANEL_TITLES = {
-  overview:      ['📊 Vue d'ensemble',   'KPIs business en temps réel'],
+  overview:      ['📊 Vue d\'ensemble',   'KPIs business en temps réel'],
   revenue:       ['💰 Revenus & MRR',     'Abonnements, dons, métriques financières'],
   subscriptions: ['⭐ Abonnements',       'Plans actifs, upgrades, downgrades'],
   funnel:        ['🎯 Funnel',            'Acquisition → Auth → Premium'],
   retention:     ['🔄 Rétention',         'DAU/MAU, engagement, risques'],
-  behavior:      ['🎌 Comportement',      'Top animes, favoris, raisons d'annulation'],
+  behavior:      ['🎌 Comportement',      'Top animes, favoris, raisons d\'annulation'],
   users:         ['👥 Utilisateurs',      'Recherche et gestion des comptes'],
   payments:      ['💳 Paiements',         'Transactions, réparations, remboursements'],
   logs:          ['📋 Logs admin',        'Historique des actions critiques'],
-  actions:       ['⚙️ Actions',           'Outils manuels d'administration'],
+  actions:       ['⚙️ Actions',           'Outils manuels d\'administration'],
 };
 
 function switchPanel(id) {

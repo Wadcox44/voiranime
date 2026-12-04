@@ -164,7 +164,7 @@
 
   function _fetchStatus(piUserId, background) {
     window.VA_ENV.fetch('/api/premium?piUserId=' + encodeURIComponent(piUserId))
-      .then(function(r) { return r.json(); })
+      .then(function(r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
       .then(function(data) {
         var wasReady   = _ready;
         var wasPremium = _premiumData && _premiumData.isPremium;
@@ -253,8 +253,8 @@
       ? 'Ton Premium expire <strong>demain</strong> !'
       : 'Ton Premium expire dans <strong>7 jours</strong>';
     var msg     = isUrgent
-      ? 'Renouvelle maintenant pour ne pas perdre l'accès à tes favoris illimités, recommandations et stats.'
-      : 'N'attends pas la dernière minute — renouvelle ton abonnement et continue à profiter de VoirAnime Premium.';
+      ? 'Renouvelle maintenant pour ne pas perdre l\'accès à tes favoris illimités, recommandations et stats.'
+      : 'N\'attends pas la dernière minute — renouvelle ton abonnement et continue à profiter de VoirAnime Premium.';
     var btnColor = isUrgent
       ? 'linear-gradient(135deg,#ef4444,#dc2626)'
       : 'linear-gradient(135deg,#a78bfa,#7c4dff)';

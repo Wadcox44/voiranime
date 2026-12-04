@@ -11,6 +11,7 @@ import { requireService, PAYMENTS } from './_env.js';
 import { getFirestore, Timestamp, FieldValue } from 'firebase-admin/firestore';
 import { getUser, requirePremium, registerUser } from './_userHelper.js';
 import { checkRateLimit }                   from './_rateLimit.js';
+import { applyCors } from './_http.js';
 
 
 let db; // initialisé après validation de l'environnement
@@ -173,9 +174,7 @@ async function actionRegister(piUserId, { piUsername } = {}) {
 
 /* ── Handler ── */
 export default async function handler(req, res) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'POST, GET, OPTIONS');
-  if (req.method === 'OPTIONS') return res.status(200).end();
+  if (applyCors(req, res, 'GET, POST')) return;
   if (!requireService(res, 'premium')) return;
   db = getFirestore();
 

@@ -336,8 +336,8 @@
       👑 S'abonner au Founders Plan
     </button>
     <!-- Social proof sous le bouton -->
-    <div class="social-proof" id="socialProof" style="margin-top:10px;margin-bottom:0;border:none;background:transparent;padding:6px 0">
-      <span id="socialProofText">🔥 Plus de 200 passionnés ont rejoint le Founders Plan</span>
+    <div class="social-proof" id="socialProof" style="display:none;margin-top:10px;margin-bottom:0;border:none;background:transparent;padding:6px 0">
+      <span id="socialProofText"></span>
     </div>
     <div class="pi-status" id="pi-status-founders"></div>
   </div>
@@ -576,7 +576,6 @@ function toggleDetails() {
 /* ── Social proof ── */
 (function() {
   var THRESHOLD  = 100;   // ← seuil minimal avant affichage
-  var DEMO_COUNT = 214;   // ← utilisé si /api/premium-count indisponible
 
   function show(count) {
     if (count < THRESHOLD) return;
@@ -590,7 +589,7 @@ function toggleDetails() {
   window.VA_ENV.fetch('/api/premium-count')
     .then(function(r) { return r.json(); })
     .then(function(d) { show(d.count || 0); })
-    .catch(function() { show(DEMO_COUNT); });
+    .catch(function() {}); // aucun chiffre sans donnée réelle
 })();
 
 /* ── Modal raison d'annulation ─────────────────────────────────────────────

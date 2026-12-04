@@ -4,6 +4,7 @@
 
 import { requireService } from './_env.js';
 import { getFirestore } from 'firebase-admin/firestore';
+import { applyCors } from './_http.js';
 
 
 let db; // initialisé après validation de l'environnement
@@ -96,7 +97,7 @@ async function buildFranchise(rootId) {
 }
 
 export default async function handler(req, res) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
+  if (applyCors(req, res, 'GET')) return;
 
   const id = parseInt(req.query.id);
   if (!id) return res.status(400).json({ error: 'id manquant' });

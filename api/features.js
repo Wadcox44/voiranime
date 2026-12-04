@@ -22,9 +22,10 @@
 //
 // Pour ajouter une feature : l'ajouter dans FEATURE_DEFINITIONS ci-dessous
 
-import { requireService } from './_env.js';
+import { requireService, FEATURES } from './_env.js';
 import { getFirestore }                  from 'firebase-admin/firestore';
 import { checkRateLimit }                from './_rateLimit.js';
+import { applyCors } from './_http.js';
 
 
 // ── Définition des features ───────────────────────────────────────────────────
@@ -103,10 +104,8 @@ function resolveFeature(featureId, def, isPremium) {
 }
 
 export default async function handler(req, res) {
-  res.setHeader('Access-Control-Allow-Origin',  '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
   res.setHeader('Cache-Control', 's-maxage=300, stale-while-revalidate=600');
-  if (req.method === 'OPTIONS') return res.status(200).end();
+  if (applyCors(req, res, 'GET')) return;
   if (req.method !== 'GET')    return res.status(405).json({ error: 'Method not allowed' });
 
   if (!requireService(res, 'data')) return;
@@ -115,7 +114,9 @@ export default async function handler(req, res) {
   const limited = await checkRateLimit(req, 'features', 60, 60);
   if (limited) return res.status(429).json({ error: 'Too many requests', retryAfter: 60 });
 
-  const { piUserId } = req.query || {};
+  // Premium coupé : identifiant client ignoré, aucune lecture de compte
+  if (req.query?.piUserId) res.setHeader('Cache-Control', 'no-store');
+  const piUserId = FEATURES.premium ? req.query?.piUserId : null;
 
   try {
     let isPremium = false;

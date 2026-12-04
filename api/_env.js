@@ -11,6 +11,10 @@ const PROJECTS = { production: 'voir-anime', development: 'voiranime-dev' };
 // Aucune variable d'environnement ne permet de les activer.
 export const PAYMENTS = Object.freeze({ subscriptions: false, donations: false });
 
+// Services coupés pour la bêta : aucune variable d'environnement ne les réactive.
+// Le code est conservé ; réactivation après sécurisation et tests.
+export const FEATURES = Object.freeze({ premium: false, notifications: false, admin: false, contact: false });
+
 // Services autorisés par environnement, avec les variables qu'ils exigent
 const SERVICES = {
   data:          { envs: ['production', 'development'], vars: [] },
@@ -49,6 +53,7 @@ function firebaseCredentials() {
 }
 
 export function serviceAllowed(service) {
+  if (FEATURES[service] === false) return false;
   const rule = SERVICES[service];
   // pi-approve / pi-complete traitent les deux types sans les vérifier : les deux flags sont requis
   if (service === 'payments' && !(PAYMENTS.subscriptions && PAYMENTS.donations)) return false;

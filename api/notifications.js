@@ -11,9 +11,10 @@
 import { requireService } from './_env.js';
 import { getFirestore, Timestamp }       from 'firebase-admin/firestore';
 import { getUser }                       from './_userHelper.js';
-import { sendAlert }                     from './alerts.js';
+import { sendAlert }                     from './_alerts.js';
 import { checkRateLimit, cleanRateLimits } from './_rateLimit.js';
 import { FieldValue }                     from 'firebase-admin/firestore';
+import { applyCors } from './_http.js';
 
 const PRICES = { monthly: 2.49, annual: 24.99, don: 0 };
 
@@ -346,9 +347,7 @@ async function actionExpire(secret, opts = {}) {
 
 /* ── Handler principal ── */
 export default async function handler(req, res) {
-  res.setHeader('Access-Control-Allow-Origin',  '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-  if (req.method === 'OPTIONS') return res.status(200).end();
+  if (applyCors(req, res, 'GET, POST')) return;
   if (!requireService(res, 'notifications')) return;
   db = getFirestore();
 

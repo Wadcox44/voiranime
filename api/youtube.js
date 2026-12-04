@@ -9,6 +9,8 @@
  *   YOUTUBE_API_KEY — clé YouTube Data API v3
  */
 
+import { applyCors } from './_http.js';
+
 const YT_SEARCH = 'https://www.googleapis.com/youtube/v3/search';
 
 // Suffixes de recherche par priorité
@@ -22,10 +24,7 @@ const SUFFIXES = [
 ];
 
 export default async function handler(req, res) {
-  // CORS preflight
-  if (req.method === 'OPTIONS') {
-    return res.status(200).end();
-  }
+  if (applyCors(req, res, 'GET')) return;
 
   const apiKey = process.env.YOUTUBE_API_KEY;
   if (!apiKey) {
