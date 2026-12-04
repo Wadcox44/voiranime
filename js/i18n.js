@@ -1,68 +1,174 @@
-const I18N = {
-  lang: "en",
-  cache: {},      // cache global par langue
-  dict: {},       // dictionnaire actif
-  fallback: "en",
+// Traductions FR / EN / ES / DE. Dictionnaire local (js/i18n-dict.js) chargé avant ce fichier :
+// aucun appel réseau, t() est disponible immédiatement. Aucun HTML n'est injecté (texte seul).
+(() => {
+  const LANGS = { fr: '🇫🇷 Français', en: '🇬🇧 English', es: '🇪🇸 Español', de: '🇩🇪 Deutsch' };
+  const KEY = 'va_lang';
+  const dicts = window.VA_DICT || {};
 
-  files: [
-    "common.json",
-    "navigation.json",
-    "anime.json",
-    "user.json"
-  ],
-
-  async init(lang = "en") {
-    this.lang = lang;
-
-    // charge langue demandée
-    this.dict = await this.loadLang(lang);
-
-    // charge fallback EN si différent
-    if (lang !== this.fallback) {
-      this.fallbackDict = await this.loadLang(this.fallback);
+  // Choix manuel, sinon première langue prise en charge du navigateur, sinon anglais
+  function detect() {
+    try {
+      const saved = localStorage.getItem(KEY);
+      if (LANGS[saved]) return saved;
+    } catch (e) {}
+    const nav = window.navigator || {};
+    for (const tag of nav.languages?.length ? nav.languages : [nav.language]) {
+      const primary = String(tag || '').toLowerCase().split('-')[0];
+      if (LANGS[primary]) return primary;
     }
+    return 'en';
+  }
 
-    console.log("[i18n] loaded:", lang);
-  },
+  const lang = detect();
+  const dict = dicts[lang] || {};
+  const fallback = dicts.en || {};
 
-  async loadLang(lang) {
-    if (this.cache[lang]) return this.cache[lang];
+  const fill = (text, params) => {
+    if (params === undefined || params === null) return text;
+    const map = typeof params === 'object' ? params : { 0: params };
+    // {0} accepte aussi les anciens noms ({n}, {r}, {title}…)
+    return text.replace(/\{(\w+)\}/g, (m, k) => map[k] ?? map[0] ?? m);
+  };
+  // Jamais de clé brute à l'écran : à défaut, dernier segment lisible
+  const readable = (key) => String(key).split('.').pop().replace(/_/g, ' ');
+  const t = (key, params) => fill(dict[key] ?? fallback[key] ?? readable(key), params);
+  const has = (key) => (dict[key] ?? fallback[key]) !== undefined;
 
-    const data = await Promise.all(
-      this.files.map(file =>
-        fetch(`/locales/${lang}/${file}`).then(r => r.json())
-      )
-    );
+  window.I18N = { lang, locale: { fr: 'fr-FR', en: 'en-GB', es: 'es-ES', de: 'de-DE' }[lang], t, has,
+    setLang(next) {
+      if (!LANGS[next] || next === lang) return;
+      try { localStorage.setItem(KEY, next); } catch (e) {}
+      window.location.reload(); // tous les contenus dynamiques sont reconstruits sans course
+    },
+  };
+  window.t = t;
 
-    const merged = Object.assign({}, ...data);
+  if (!window.VA_DICT || typeof document === 'undefined' || !document.querySelectorAll) return;
+  document.documentElement.lang = lang;
 
-    this.cache[lang] = merged;
-    return merged;
-  },
+  // Textes écrits en dur (HTML ou scripts) : reconnus par leur version FR ou EN exacte
+  const exact = new Map();
+  const patterns = [];
+  const norm = (s) => String(s).replace(/[’]/g, "'").replace(/\s+/g, ' ').trim();
+  const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  // ui.json (préfixes courts) d'abord : ses formulations prévalent
+  const ordered = Object.keys(dicts.fr || {}).sort((a, b) => (/^(ux|x|g|c|a|d|n|s|p)\./.test(b) ? 1 : 0) - (/^(ux|x|g|c|a|d|n|s|p)\./.test(a) ? 1 : 0));
+  for (const source of ['fr', 'en']) {
+    for (const key of ordered) {
+      const value = norm(dicts[source]?.[key] ?? '');
+      if (value.length < 2) continue;
+      if (/\{\w+\}/.test(value)) {
+        const parts = value.split(/\{\w+\}/);
+        const literal = parts.join('').trim().length;
+        if (literal < 3) continue;
+        const group = literal < 10 ? '([\\d][\\d.,\\u00a0\\u202f ]*?)' : '(.+?)';
+        patterns.push({ re: new RegExp(`^${parts.map(escape).join(group)}$`), key });
+      } else if (!exact.has(value)) exact.set(value, key);
+    }
+  }
 
-  t(key, params = null) {
-    let value =
-      this.dict[key] ??
-      this.fallbackDict?.[key] ??
-      key;
-
-    // interpolation {0}, {1}, {n}, {title}...
-    if (params) {
-      Object.keys(params).forEach(k => {
-        value = value.replaceAll(`{${k}}`, params[k]);
-      });
-
-      // support {0}, {1}
-      if (Array.isArray(params)) {
-        params.forEach((v, i) => {
-          value = value.replaceAll(`{${i}}`, v);
-        });
+  function translate(raw) {
+    const value = norm(raw);
+    if (value.length < 2) return null;
+    let out = null;
+    const key = exact.get(value);
+    if (key) out = t(key);
+    else {
+      for (const p of patterns) {
+        const m = value.match(p.re);
+        if (m) { out = fill(t(p.key), Object.assign({}, m.slice(1))); break; }
       }
     }
+    if (out === null || norm(out) === value) return null;
+    return raw.match(/^\s*/)[0] + out + raw.match(/\s*$/)[0];
+  }
 
-    return value;
-  },
+  // Contenus externes ou saisis : jamais traduits
+  const SKIP = [
+    'script', 'style', 'textarea', 'code', '[translate="no"]', '.logo-glitch', '.profile-name', '.va-lang',
+    '.anime-title', '.anime-title-jp', '.anime-synopsis', '.adj-title', '.adj-synopsis', '.card-title',
+    '.pt-card-title', '.visited-card-title', '.news-card-title', '.news-card-excerpt',
+    '.news-spotlight-title', '.news-spotlight-excerpt', '.duel-title', '.duel-winner-title',
+    '.eng-row-title', '.pstats-top-title', '.avatar-option-name', '.thanks-name', '.c-pi-name',
+  ].join(',');
+  const ATTRS = ['placeholder', 'title', 'aria-label', 'alt'];
+  const skipped = (el) => !el || el.closest(SKIP);
 
-  };
-window.I18N = I18N;
-window.t = (...args) => I18N.t(...args);
+  function translateText(node) {
+    if (skipped(node.parentElement)) return;
+    const out = translate(node.nodeValue);
+    if (out !== null) node.nodeValue = out;
+  }
+
+  function translateAttrs(el) {
+    if (el.closest('.va-lang')) return;
+    for (const name of ATTRS) {
+      const declared = el.getAttribute(`data-i18n-${name}`);
+      const value = el.getAttribute(name);
+      const out = declared && has(declared) ? t(declared) : (value ? translate(value) : null);
+      if (out !== null && out !== value) el.setAttribute(name, out);
+    }
+  }
+
+  // data-i18n : remplace uniquement le texte, les icônes et éléments enfants restent en place
+  function applyKey(el) {
+    const key = el.getAttribute('data-i18n');
+    if (!has(key) || el.matches('.profile-name[data-va-user]')) return;
+    const value = t(key);
+    if (/\{\w+\}/.test(value)) return;
+    if (!el.firstElementChild) { if (el.textContent !== value) el.textContent = value; return; }
+    const texts = [...el.childNodes].filter(n => n.nodeType === 3 && n.nodeValue.trim());
+    if (texts.length === 1 && texts[0].nodeValue.trim() !== value) texts[0].nodeValue = ` ${value} `;
+  }
+
+  function apply(root) {
+    if (root.nodeType === 3) return translateText(root);
+    if (root.nodeType !== 1) return;
+    const all = [root, ...root.querySelectorAll('*')];
+    for (const el of all) {
+      if (el.hasAttribute('data-i18n')) applyKey(el);
+      translateAttrs(el);
+    }
+    const walker = document.createTreeWalker(root, 4);
+    const nodes = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    nodes.forEach(translateText);
+  }
+
+  function selector() {
+    const host = document.querySelector('.navbar .nav-right');
+    if (!host || host.querySelector('.va-lang')) return;
+    const box = document.createElement('label');
+    box.className = 'va-lang';
+    const flag = document.createElement('span');
+    flag.setAttribute('aria-hidden', 'true');
+    flag.textContent = LANGS[lang].split(' ')[0];
+    const select = document.createElement('select');
+    select.id = 'vaLang';
+    select.setAttribute('aria-label', t('ux.language'));
+    for (const [code, name] of Object.entries(LANGS)) {
+      const option = new Option(name, code, false, code === lang);
+      option.lang = code;
+      select.append(option);
+    }
+    select.addEventListener('change', () => window.I18N.setLang(select.value));
+    box.append(flag, select);
+    host.append(box);
+  }
+
+  function start() {
+    selector();
+    apply(document.body);
+    // Contenus ajoutés ensuite par les scripts (menus, états, messages)
+    new MutationObserver((changes) => {
+      for (const c of changes) {
+        if (c.type === 'childList') c.addedNodes.forEach(apply);
+        else if (c.type === 'characterData') translateText(c.target);
+        else if (c.target.nodeType === 1 && !skipped(c.target)) translateAttrs(c.target);
+      }
+    }).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ATTRS });
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+  else start();
+})();

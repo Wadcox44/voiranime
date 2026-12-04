@@ -128,7 +128,7 @@
           '<span id="va-intro-voir">Voir</span>',
           '<span id="va-intro-anime">Anime</span>',
         '</div>',
-        '<span id="va-intro-tagline">Découvre autrement</span>',
+        '<span id="va-intro-tagline">' + (window.I18N ? window.t('nav.tagline').replace(/\.$/, '') : 'Découvre autrement') + '</span>',
       '</div>',
     ].join('');
     return ov;

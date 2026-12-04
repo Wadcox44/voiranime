@@ -962,6 +962,7 @@
     } catch(e) { console.warn('[pi-sdk] init failed:', e); }
   </script>
   <script src="pi-auth.js" defer></script>
+  <script src="js/i18n-dict.js"></script>
   <script src="js/i18n.js"></script>
   <script src="featuresManager.js"></script>
   <script src="premiumManager.js"></script>
@@ -1416,9 +1417,11 @@
     if (!nameEl) return;
     var piUser = window.piAuth && window.piAuth.getUser();
     if (piUser) {
-      if (_defaultName === null) _defaultName = nameEl.textContent;
+      if (_defaultName === null) _defaultName = window.t ? window.t('profile.title') : nameEl.textContent;
+      nameEl.setAttribute('data-va-user', '');
       nameEl.textContent = piUser.username;
     } else if (_defaultName !== null) {
+      nameEl.removeAttribute('data-va-user');
       nameEl.textContent = _defaultName;
       _defaultName = null;
     }
@@ -1703,7 +1706,7 @@
       var planLabel  = plan === 'annual' ? 'Premium Annuel' : 'Premium Mensuel';
       var planPrice  = plan === 'annual' ? '24,99 Pi/an' : '2,49 Pi/mois';
       var expDateStr = expiresAt
-        ? new Date(expiresAt).toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'})
+        ? new Date(expiresAt).toLocaleDateString(window.I18N?.locale,{day:'numeric',month:'long',year:'numeric'})
         : '—';
       var urgColor   = days <= 3 ? '#f87171' : days <= 7 ? '#fbbf24' : '#4ade80';
       var urgNotice  = (days > 0 && days <= 7)

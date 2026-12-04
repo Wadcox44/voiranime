@@ -122,6 +122,8 @@
   <p class="footer-text">Aucune vidéo n'est hébergée sur ce site.</p>
 </footer>
 
+<script src="js/i18n-dict.js"></script>
+<script src="js/i18n.js"></script>
 <script>
 (function () {
   function getHistory() {
@@ -135,7 +137,7 @@
     if (diff < 3600)  return 'il y a ' + Math.floor(diff / 60) + ' min';
     if (diff < 86400) return 'il y a ' + Math.floor(diff / 3600) + 'h';
     if (diff < 604800) return 'il y a ' + Math.floor(diff / 86400) + ' j';
-    return new Date(ts).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
+    return new Date(ts).toLocaleDateString(window.I18N?.locale, { day: 'numeric', month: 'short' });
   }
 
   var currentSort = 'recent';

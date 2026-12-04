@@ -7236,3 +7236,17 @@ button.npg-cta-annual      { background: linear-gradient(135deg, #f59e0b, var(--
 .va-account-note { flex-basis: 100%; opacity: 0.7; font-size: 0.74rem; }
 .va-account-btn { min-height: 40px; padding: 8px 14px; border: none; border-radius: 9px; background: linear-gradient(135deg,#7c4dff,#a78bfa); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
 .nav-avatar-btn.va-pi-on { outline: 2px solid #34d399; outline-offset: 1px; }
+
+/* Sélecteur de langue (liste native, drapeau visible) */
+.va-lang { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; flex-shrink: 0; border: 1px solid rgba(255,255,255,0.14); border-radius: 10px; background: rgba(255,255,255,0.05); font-size: 1.05rem; cursor: pointer; }
+.va-lang:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
+.va-lang select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 16px; }
+.va-lang option { color: #111; background: #fff; }
+@media (max-width: 600px) {
+  .navbar .nav-right { gap: 8px; }
+  .navbar .nav-right .search-toggle-label { display: none; }
+}
+@media (max-width: 360px) {
+  .navbar .nav-right { gap: 4px; right: 8px !important; }
+  .va-lang { width: 30px; height: 34px; }
+}

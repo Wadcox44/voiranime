@@ -6,7 +6,6 @@
   "watch.filter_completed": "✓ Completed",
   "watch.filter_watching": "▶ Watching",
   "watch.removed": "Tracking removed",
-
   "profile.title": "My Profile",
   "profile.since": "Member since today",
   "profile.favs": "Favorites",
@@ -18,7 +17,6 @@
   "profile.watching": "Watching ▶",
   "profile.plan": "Plan to watch 🔖",
   "profile.hours": "Hours watched",
-
   "profile.no_tracking": "No anime in your tracking.",
   "profile.no_favs": "No favorites yet.",
   "profile.no_favs_hint": "Click ❤ on any anime page!",
@@ -26,20 +24,17 @@
   "profile.no_history_hint": "Start exploring anime!",
   "profile.no_ratings": "You haven't rated any anime yet.",
   "profile.no_ratings_hint": "Visit an anime page and click the stars!",
-
   "profile.badge_recruit": "🌱 New recruit",
   "profile.badge_first_fav": "⭐ First favorite",
   "profile.badge_fan": "❤ Confirmed fan",
   "profile.badge_explorer": "🎌 Explorer",
   "profile.badge_duelist": "⚔ Duelist",
   "profile.badge_champion": "🏆 Champion",
-
   "profile.timeago_now": "Just now",
   "profile.timeago_min": "{m}m ago",
   "profile.timeago_h": "{h}h ago",
   "profile.timeago_d": "{d} day{s} ago",
   "profile.timeago_mo": "{m} month{s} ago",
-
   "duel.loading": "Loading duel…",
   "duel.title": "Which do you prefer?",
   "duel.subtitle": "Vote for your favorite — see what others think.",
@@ -48,7 +43,6 @@
   "duel.no_duels": "0 duels played",
   "duel.leaderboard": "🏆 Popular leaderboard",
   "duel.lb_empty": "Play a few duels to see the leaderboard!",
-
   "sup.title": "Support VoirAnime",
   "sup.subtitle": "100% independent project",
   "sup.amounts_title": "Choose an amount (Pi)",
