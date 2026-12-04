@@ -22,5 +22,10 @@
 
   "status.airing": "Laufend",
   "status.complete": "Abgeschlossen",
-  "status.upcoming": "Bald"
+  "status.upcoming": "Bald",
+  "ux.back": "Zurück",
+  "ux.filters": "Filter",
+  "ux.reset": "Zurücksetzen",
+  "ux.trailer_watch": "Trailer ansehen",
+  "ux.trailer_search": "Trailer auf YouTube suchen"
 }

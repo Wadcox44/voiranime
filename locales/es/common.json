@@ -22,5 +22,10 @@
 
   "status.airing": "Emitiendo",
   "status.complete": "Terminado",
-  "status.upcoming": "Próximo"
+  "status.upcoming": "Próximo",
+  "ux.back": "Volver",
+  "ux.filters": "Filtros",
+  "ux.reset": "Restablecer",
+  "ux.trailer_watch": "Ver el tráiler",
+  "ux.trailer_search": "Buscar un tráiler en YouTube"
 }

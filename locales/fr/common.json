@@ -39,5 +39,10 @@
   "common.no_video": "Aucune vidéo disponible",
 
   "search.label": "Résultats pour \"{0}\"",
-  "search.count": "{0} résultats pour \"{1}\""
+  "search.count": "{0} résultats pour \"{1}\"",
+  "ux.back": "Retour",
+  "ux.filters": "Filtres",
+  "ux.reset": "Réinitialiser",
+  "ux.trailer_watch": "Voir la bande-annonce",
+  "ux.trailer_search": "Rechercher une bande-annonce sur YouTube"
 }

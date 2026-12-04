@@ -4,6 +4,7 @@
   <meta charset="UTF-8"/>
   <script src="js/env.js"></script>
   <script src="js/anime-data.js"></script>
+  <script src="js/nav-state.js"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>VoirAnime — Catalogue</title>
   <link rel="stylesheet" href="style.css"/>
@@ -409,7 +410,7 @@
       <option value="36">Slice of Life</option>
       <option value="37">Supernatural</option>
       <option value="40">Psychological</option>
-      <option value="50">Sports</option>
+      <option value="30">Sports</option>
     </select>
   </div>
 
@@ -467,6 +468,9 @@
     <button class="cat-btn-reset" id="catBtnReset" style="background:rgba(239,68,68,0.15);border-color:#ef4444;color:#ef4444;font-weight:700;min-width:130px;padding:6px 10px;font-size:0.82rem;">↺ Reset</button>
   </div>
 </div>
+
+<!-- FILTRES ACTIFS -->
+<div class="va-chips" id="catChips"></div>
 
 <!-- TOOLBAR -->
 <div class="cat-toolbar">
@@ -613,6 +617,58 @@ function buildCard(anime) {
   return card;
 }
 
+/* ── État de la liste dans l'URL (restauré au retour d'une fiche) ── */
+const ASC_SORTS = ['title', 'rank'];
+const FIELDS = { q: 'catSearchInput', genre: 'catGenre', type: 'catType', status: 'catStatus', score: 'catScore', year: 'catYear', sort: 'catSort' };
+const CHIPS = ['q', 'genre', 'type', 'status', 'score', 'year'];
+
+function saveState(page) {
+  const p = new URLSearchParams();
+  Object.entries(FIELDS).forEach(([k, id]) => {
+    const v = el(id).value.trim();
+    if (v && !(k === 'sort' && v === 'bypopularity')) p.set(k, v);
+  });
+  if (page > 1) p.set('page', page);
+  history.replaceState(history.state, '', location.pathname + (p.toString() ? '?' + p : ''));
+}
+
+function readState() {
+  const p = new URLSearchParams(location.search);
+  Object.entries(FIELDS).forEach(([k, id]) => {
+    const field = el(id), v = p.get(k);
+    if (!v) return;
+    if (field.tagName !== 'SELECT') field.value = v.slice(0, 100);
+    else if ([...field.options].some(o => o.value === v)) field.value = v;
+  });
+  if (p.get('filters') === '1') {
+    el('catFilters').classList.add('open');
+    el('catAdvToggle').classList.add('open');
+  }
+  const page = Number(p.get('page'));
+  return Number.isInteger(page) && page > 0 && page <= 20 ? page : 1;
+}
+
+function renderChips() {
+  const wrap = el('catChips');
+  wrap.replaceChildren();
+  const chip = (text, onClick) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'va-chip';
+    b.textContent = text;
+    b.addEventListener('click', onClick);
+    wrap.appendChild(b);
+  };
+  CHIPS.forEach(k => {
+    const field = el(FIELDS[k]), v = field.value.trim();
+    if (!v) return;
+    const label = field.tagName === 'SELECT' ? field.options[field.selectedIndex].text : `« ${v} »`;
+    const prefix = k === 'score' ? '★ ' : '';
+    chip(`${prefix}${label} ✕`, () => { field.value = ''; loadPage(1); });
+  });
+  if (wrap.children.length) chip('↺ ' + window.VA_TXT('ux.reset', 'Réinitialiser'), () => el('catBtnReset').click());
+}
+
 /* ── Build endpoint from filters ── */
 function buildEndpoint(page = 1) {
   const q      = el('catSearchInput').value.trim();
@@ -634,11 +690,13 @@ function buildEndpoint(page = 1) {
       const endYear = year === '2015' ? '2019' : year === '2010' ? '2014' : year === '2000' ? '2009' : year;
       params += `&start_date=${year}-01-01&end_date=${endYear}-12-31`;
     }
+    // Tri choisi appliqué aussi à la recherche textuelle (sinon pertinence)
+    if (sort !== 'bypopularity') params += `&order_by=${sort}&sort=${ASC_SORTS.includes(sort) ? 'asc' : 'desc'}`;
     return `/anime?${params}`;
   }
 
   // Mode filtres sans texte
-  const hasFilter = genre || type || score || status || year;
+  const hasFilter = genre || type || score || status || year || sort !== 'bypopularity';
 
   if (!hasFilter) {
     // Aucun filtre → top anime
@@ -646,8 +704,8 @@ function buildEndpoint(page = 1) {
   }
 
   // Filtres présents → /anime avec order_by en premier
-  const validSort = ['score','title','start_date','rank','members'].includes(sort) ? sort : 'score';
-let params = `limit=${PER_PAGE}&page=${page}&sfw=true&order_by=${validSort}&sort=desc`;
+  const validSort = ['score','title','start_date','rank'].includes(sort) ? sort : 'members';
+let params = `limit=${PER_PAGE}&page=${page}&sfw=true&order_by=${validSort}&sort=${ASC_SORTS.includes(validSort) ? 'asc' : 'desc'}`;
   if (genre)  params += `&genres=${genre}`;
   if (type)   params += `&type=${type}`;
   if (score)  params += `&min_score=${score}`;
@@ -734,8 +792,7 @@ function renderPagination(currentPage, totalPages) {
 
 /* ── Load page ── */
 async function loadPage(page = 1) {
-  if (state.loading) return;
-  state.loading = true;
+  const token  = (state.token = (state.token || 0) + 1); // seule la dernière demande s'affiche
   state.page    = page;
 
   const loader = el('catLoader');
@@ -748,11 +805,14 @@ async function loadPage(page = 1) {
     if (!c.classList.contains('cat-loader') && !c.classList.contains('cat-empty')) c.remove();
   });
 
+  saveState(page);
+  renderChips();
   window.scrollTo({ top: 0, behavior: 'smooth' });
 
   try {
     const endpoint = buildEndpoint(page);
     const data     = await jikanFetch(endpoint);
+    if (token !== state.token) return;
     const animes   = data.data || [];
     const pagination = data.pagination || {};
     const total    = pagination.items?.total || animes.length;
@@ -766,13 +826,13 @@ async function loadPage(page = 1) {
     count.innerHTML = '';
 
     el('catSubtitle').textContent = `Page ${page} · ${animes.length} résultats affichés`;
+    window.VA_NAV.restore();
 
   } catch(e) {
+    if (token !== state.token) return;
     loader.classList.remove('visible');
     empty.classList.add('visible');
     console.error('Catalogue:', e);
-  } finally {
-    state.loading = false;
   }
 }
 
@@ -801,16 +861,11 @@ el('catBtnReset').addEventListener('click', () => {
   el('catSort').value   = 'bypopularity';
   loadPage(1);
 });
-el('catSort').addEventListener('change', () => loadPage(1));
+['catSort','catGenre','catType','catStatus','catScore','catYear'].forEach(id => el(id).addEventListener('change', () => loadPage(1)));
 el('catSearchInput').addEventListener('keydown', e => { if (e.key === 'Enter') loadPage(1); });
 
-// Restore filters from URL params
-const urlP = new URLSearchParams(location.search);
-if (urlP.get('genre'))  el('catGenre').value  = urlP.get('genre');
-if (urlP.get('type'))   el('catType').value   = urlP.get('type');
-if (urlP.get('q'))      el('catSearchInput').value = urlP.get('q');
-
-loadPage(1);
+// Restaure recherche, filtres, tri et page depuis l'URL
+loadPage(readState());
 
 })();
 </script>

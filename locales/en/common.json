@@ -39,5 +39,10 @@
   "common.no_video": "No video available",
 
   "search.label": "Results for \"{0}\"",
-  "search.count": "{0} results for \"{1}\""
+  "search.count": "{0} results for \"{1}\"",
+  "ux.back": "Back",
+  "ux.filters": "Filters",
+  "ux.reset": "Reset",
+  "ux.trailer_watch": "Watch the trailer",
+  "ux.trailer_search": "Search for a trailer on YouTube"
 }

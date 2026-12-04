@@ -250,45 +250,6 @@ function buildRecoCard(anime, isCurrent = false) {
    YOUTUBE API — Clé à remplacer sur GitHub
 ────────────────────────────────────── */
 /* ──────────────────────────────────────
-   YOUTUBE — Proxy via /api/youtube (Vercel)
-   La clé API est côté serveur, jamais exposée au client
-────────────────────────────────────── */
-
-function ytCacheGet(key) {
-  try { const c = sessionStorage.getItem(`yt_${key}`); return c ? JSON.parse(c) : null; } catch { return null; }
-}
-function ytCacheSet(key, value) {
-  try { sessionStorage.setItem(`yt_${key}`, JSON.stringify(value)); } catch {}
-}
-
-async function findYouTubeId(title) {
-  if (!title) return null;
-  const cacheKey = `search_${encodeURIComponent(title)}`;
-  const cached   = ytCacheGet(cacheKey);
-  if (cached !== null) return cached;
-
-  try {
-    const controller = new AbortController();
-    const timeout    = setTimeout(() => controller.abort(), 8000); // timeout 8s
-    const res  = await window.VA_ENV.fetch(`/api/youtube?title=${encodeURIComponent(title)}`, {
-      signal: controller.signal
-    });
-    clearTimeout(timeout);
-    if (res.status === 404) { ytCacheSet(cacheKey, null); return null; }
-    if (!res.ok) { console.warn('[YT] API error:', res.status); return null; }
-
-    const data = await res.json();
-    const id   = data.videoId || null;
-    ytCacheSet(cacheKey, id);
-    return id;
-  } catch (e) {
-    // Timeout ou réseau — ne pas afficher "aucune vidéo" pour autant
-    console.warn('[YT] Fetch error:', e.message);
-    return null;
-  }
-}
-
-/* ──────────────────────────────────────
    TRAILER LOGIC — Autoplay + fallback
 ────────────────────────────────────── */
 const trailerState = { youtubeId: null, playing: false, muted: true };
@@ -304,7 +265,9 @@ function embedTrailer(youtubeId, autoplay = true) {
     if (playBtn) {
       playBtn.classList.remove('hidden');
       playBtn.addEventListener('click', () => {
-        if (!trailerState.playing) startTrailer(youtubeId);
+        if (trailerState.playing) return;
+        startTrailer(youtubeId);
+        if (isMobileOrPi) activateNativeControls(); // son et commandes YouTube après un clic
       }, { once: true });
     }
   }
@@ -501,39 +464,14 @@ function renderDetail(anime) {
     el('bannerImg').src = 'https://placehold.co/1200x600/111118/555?text=No+Image';
   };
 
-  // ── Trailer : Jikan en priorité → YouTube API en fallback ──
-  const jikanTrailerId = anime.trailer?.youtube_id;
-  if (jikanTrailerId) {
-    // Jikan a un ID → on l'utilise directement, zéro quota YT consommé
-    embedTrailer(jikanTrailerId, true);
+  // ── Trailer : uniquement l'identifiant du fournisseur (aucune recherche automatique) ──
+  const rawTrailerId = anime.trailer?.youtube_id;
+  const trailerId    = /^[A-Za-z0-9_-]{11}$/.test(rawTrailerId || '') ? rawTrailerId : null;
+  if (trailerId && anime.trailer.embeddable !== false) {
+    // Mobile/Pi : lecture au clic ; bureau : comportement existant
+    embedTrailer(trailerId, !isMobileOrPi);
   } else {
-    // Pas d'ID Jikan → on cherche sur YouTube (consomme ~100 unités/recherche)
-    const playBtn = el('playTrailerBtn');
-
-    if (isMobileOrPi) {
-      // Sur mobile/Pi sans ID Jikan : masquer le bouton play (le lien est dans les stats)
-      if (playBtn) playBtn.classList.add('hidden');
-    } else {
-      // Desktop : appel API YouTube normal
-      if (playBtn) {
-        playBtn.innerHTML = `
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-               style="animation:spin 1s linear infinite">
-            <circle cx="12" cy="12" r="10" stroke-dasharray="30" stroke-dashoffset="10"/>
-          </svg>
-          Recherche vidéo…`;
-        playBtn.style.opacity = '0.7';
-        playBtn.disabled      = true;
-      }
-
-      findYouTubeId(title).then(ytId => {
-        if (ytId) {
-          embedTrailer(ytId, true);
-        } else {
-          showNoVideo();
-        }
-      });
-    }
+    el('playTrailerBtn')?.classList.add('hidden');
   }
 
   // ── Badge épisode — uniquement si statut STRICTEMENT "Currently Airing" ──
@@ -605,22 +543,20 @@ function renderDetail(anime) {
     anime.year     ? { val: anime.year, label: 'Année' }                        : null,
   ].filter(Boolean);
 
-  const ytSearchUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(title + ' trailer anime')}`;
-
-  const ytBtnHtml = isMobileOrPi ? `
-    <a href="${ytSearchUrl}" target="_blank" rel="noopener" class="stat-yt-btn">
-      <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor">
-        <path d="M23 7s-.3-2-1.2-2.8c-1.1-1.2-2.4-1.2-3-1.3C16.1 2.8 12 2.8 12 2.8s-4.1 0-6.8.2c-.6.1-1.9.1-3 1.3C1.3 5 1 7 1 7S.7 9.2.7 11.3v2c0 2.1.3 4.3.3 4.3s.3 2 1.2 2.8c1.1 1.2 2.6 1.1 3.3 1.2C7.5 21.8 12 22 12 22s4.1 0 6.8-.4c.6-.1 1.9-.1 3-1.3.9-.8 1.2-2.8 1.2-2.8s.3-2.2.3-4.3v-2C23.3 9.2 23 7 23 7zM9.7 15.5V8.4l8.1 3.6-8.1 3.5z"/>
-      </svg>
-      Voir bande annonce
-    </a>` : '';
+  // Lien direct si l'identifiant est connu, sinon recherche annoncée comme telle
+  const trailerUrl = trailerId
+    ? `https://www.youtube.com/watch?v=${trailerId}`
+    : `https://www.youtube.com/results?search_query=${encodeURIComponent(title + ' trailer anime')}`;
+  const trailerLabel = trailerId
+    ? window.VA_TXT('ux.trailer_watch', 'Voir la bande-annonce')
+    : window.VA_TXT('ux.trailer_search', 'Rechercher une bande-annonce sur YouTube');
 
   el('animeQuickStats').innerHTML = `
-    <a href="${ytSearchUrl}" target="_blank" rel="noopener" class="stat-yt-btn">
+    <a href="${trailerUrl}" target="_blank" rel="noopener" class="stat-yt-btn">
       <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor">
         <path d="M23 7s-.3-2-1.2-2.8c-1.1-1.2-2.4-1.2-3-1.3C16.1 2.8 12 2.8 12 2.8s-4.1 0-6.8.2c-.6.1-1.9.1-3 1.3C1.3 5 1 7 1 7S.7 9.2.7 11.3v2c0 2.1.3 4.3.3 4.3s.3 2 1.2 2.8c1.1 1.2 2.6 1.1 3.3 1.2C7.5 21.8 12 22 12 22s4.1 0 6.8-.4c.6-.1 1.9-.1 3-1.3.9-.8 1.2-2.8 1.2-2.8s.3-2.2.3-4.3v-2C23.3 9.2 23 7 23 7zM9.7 15.5V8.4l8.1 3.6-8.1 3.5z"/>
       </svg>
-      Voir la bande-annonce
+      ${_esc(trailerLabel)}
     </a>`;
 
   // Watch buttons
@@ -837,7 +773,6 @@ async function loadRecommendations(id, currentAnime) {
   carousel.innerHTML = `<p style="color:var(--muted);padding:16px;font-size:0.85rem;">${t('anime.reco_loading')}</p>`;
 
   try {
-    await sleep(600);
     const data = await jikanFetch(`/anime/${id}/recommendations`);
     const items = (data.data || []).slice(0, 20);
 

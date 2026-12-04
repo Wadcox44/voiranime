@@ -624,12 +624,14 @@ function initSearch() {
     input.value = '';
     overlay.classList.remove('active');
     el('searchResultsGrid').innerHTML = '';
+    setHomeState(null);
   });
 
   closeBtn.addEventListener('click', () => {
     overlay.classList.remove('active');
     expand.classList.remove('active');
     input.value = '';
+    setHomeState(null);
   });
 
   input.addEventListener('input', () => {
@@ -637,6 +639,7 @@ function initSearch() {
     clearTimeout(state.searchTimer);
     if (q.length < 2) {
       overlay.classList.remove('active');
+      setHomeState(null);
       return;
     }
     state.searchTimer = setTimeout(() => performSearch(q), 400);
@@ -647,8 +650,32 @@ function initSearch() {
       overlay.classList.remove('active');
       expand.classList.remove('active');
       input.value = '';
+      setHomeState(null);
     }
   });
+
+  // Accès direct aux filtres du catalogue avec la même requête
+  const filters = document.createElement('a');
+  filters.className = 'va-filter-link';
+  filters.id = 'searchFiltersLink';
+  filters.href = 'catalogue.html?filters=1';
+  filters.textContent = '⚙ ' + window.VA_TXT('ux.filters', 'Filtres');
+  closeBtn.before(filters);
+  // Selon la mise en page, le défilement est porté par le panneau ou par la fenêtre
+  window.VA_NAV.setScroller(() => (overlay.classList.contains('active') && overlay.scrollHeight > overlay.clientHeight ? overlay : null));
+
+  const q = (new URLSearchParams(location.search).get('q') || '').slice(0, 100);
+  if (q.length >= 2) {
+    input.value = q;
+    expand.classList.add('active');
+    performSearch(q);
+  }
+}
+
+// État de recherche dans l'URL (sans nouvelle entrée d'historique)
+function setHomeState(params) {
+  const query = params ? new URLSearchParams(params).toString() : '';
+  history.replaceState(history.state, '', location.pathname + (query ? '?' + query : ''));
 }
 
 async function performSearch(query) {
@@ -658,14 +685,18 @@ async function performSearch(query) {
   const empty   = el('searchEmpty');
   const label   = el('searchLabel');
 
+  const token = (state.searchToken = (state.searchToken || 0) + 1);
+  setHomeState({ q: query });
+  el('searchFiltersLink').href = 'catalogue.html?filters=1&q=' + encodeURIComponent(query);
   overlay.classList.add('active');
   grid.innerHTML = '';
   empty.classList.remove('visible');
   loader.classList.add('visible');
-  label.textContent = t('search.label', query);
+  label.textContent = window.VA_TXT('search.results', 'Résultats de recherche') + ' — ' + query;
 
   try {
     const data    = await jikanFetch(`/anime?q=${encodeURIComponent(query)}&limit=20&sfw=true`);
+    if (token !== state.searchToken) return;
     loader.classList.remove('visible');
     const results = data.data || [];
 
@@ -673,12 +704,14 @@ async function performSearch(query) {
       empty.classList.add('visible');
       return;
     }
-    label.textContent = t('search.count', results.length, query);
+    label.textContent = `${results.length} · ${query}`;
     results.forEach(anime => grid.appendChild(buildCard(anime)));
+    window.VA_NAV.restore();
 
   } catch (e) {
+    if (token !== state.searchToken) return;
     loader.classList.remove('visible');
-    label.textContent = t('search.error');
+    label.textContent = window.VA_TXT('search.error', 'Erreur de connexion. Réessaie.');
     console.error(e);
   }
 }
@@ -929,7 +962,9 @@ async function runAdvancedSearch() {
   if (score)  parts.push(`Score ${score}+`);
   if (status) parts.push(el('advStatus').options[el('advStatus').selectedIndex].text);
   if (year)   parts.push(el('advYear').options[el('advYear').selectedIndex].text);
-  titleEl.innerHTML = `<span class="section-dot blue"></span>${parts.length ? parts.join(' · ') : t('adv.results', [])}`;
+  const dot = document.createElement('span');
+  dot.className = 'section-dot blue';
+  titleEl.replaceChildren(dot, parts.length ? parts.join(' · ') : window.VA_TXT('search.results', 'Résultats'));
 
   buildSkeletons(carousel, 10);
   section.scrollIntoView({ behavior: 'smooth', block: 'start' });

@@ -7204,3 +7204,29 @@ button.npg-cta-annual      { background: linear-gradient(135deg, #f59e0b, var(--
   padding: 1px 6px;
   border-radius: 99px;
 }
+
+/* ═══════════════════════════════════════════════════
+   Recherche, filtres et retour (priorité mobile)
+═══════════════════════════════════════════════════ */
+.va-back-btn {
+  position: fixed; left: 12px; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); z-index: 700;
+  min-height: 44px; padding: 10px 18px; border-radius: 24px;
+  background: var(--ink3); border: 1px solid var(--b2); color: var(--text);
+  font: 600 0.85rem var(--font); box-shadow: 0 6px 20px rgba(0,0,0,0.45);
+}
+.va-filter-link {
+  display: inline-flex; align-items: center; min-height: 38px; padding: 6px 14px; margin-right: 8px;
+  border: 1px solid var(--b-violet); border-radius: 20px; color: var(--text); font-size: 0.8rem;
+}
+.va-chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 48px 8px; max-width: 1600px; margin: 0 auto; }
+.va-chips:empty { display: none; }
+.va-chip {
+  min-height: 34px; padding: 5px 12px; border-radius: 18px; border: 1px solid var(--b-violet);
+  background: var(--violet-dim); color: var(--text); font: 600 0.75rem var(--font);
+}
+@media (max-width: 768px) {
+  .search-toggle { width: auto; min-height: 36px; padding: 0 10px; border: 1px solid var(--b2); border-radius: 20px; background: var(--ink3); }
+  .search-toggle .search-toggle-label { display: inline; }
+  .va-chips { padding: 0 16px 8px; }
+  .search-expand.active { width: min(290px, calc(100vw - 24px)); animation: none; }
+}
