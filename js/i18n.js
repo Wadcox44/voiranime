@@ -5,20 +5,45 @@
   const KEY = 'va_lang';
   const dicts = window.VA_DICT || {};
 
+  // Le choix manuel ne dépend pas d'un seul mécanisme : certains navigateurs (webview, cadre,
+  // stockage plein ou bloqué) refusent localStorage. Aucune donnée personnelle : le code langue seul.
+  const attempt = (fn) => { try { return fn(); } catch (e) { return null; } };
+  const readers = {
+    url: () => new URLSearchParams(window.location.search).get('lang'),
+    local: () => localStorage.getItem(KEY),
+    cookie: () => (document.cookie.match(/(?:^|;\s*)va_lang=([a-z]{2})(?:;|$)/) || [])[1],
+  };
+  const supported = (v) => typeof v === 'string' && Object.hasOwn(LANGS, v);
+  const read = (source) => { const v = attempt(readers[source]); return supported(v) ? v : null; };
+
+  // Renvoie true si le choix sera retrouvé par une nouvelle page, même ouverte plus tard
+  function remember(value) {
+    attempt(() => localStorage.setItem(KEY, value));
+    // Écriture refusée : ne pas laisser un ancien choix prendre le dessus
+    if (read('local') !== value) attempt(() => localStorage.removeItem(KEY));
+    attempt(() => {
+      const secure = window.location.protocol === 'https:' ? '; Secure' : '';
+      document.cookie = `${KEY}=${value}; Path=/; Max-Age=31536000; SameSite=Lax${secure}`;
+    });
+    return read('local') === value || read('cookie') === value;
+  }
+
   // Choix manuel, sinon première langue prise en charge du navigateur, sinon anglais
   function detect() {
-    try {
-      const saved = localStorage.getItem(KEY);
-      if (LANGS[saved]) return saved;
-    } catch (e) {}
+    for (const source of ['url', 'local', 'cookie']) {
+      const value = read(source);
+      if (value) return value;
+    }
     const nav = window.navigator || {};
     for (const tag of nav.languages?.length ? nav.languages : [nav.language]) {
       const primary = String(tag || '').toLowerCase().split('-')[0];
-      if (LANGS[primary]) return primary;
+      if (supported(primary)) return primary;
     }
     return 'en';
   }
 
+  // Lu tout de suite : certaines pages réécrivent ensuite leur adresse
+  const fromUrl = read('url');
   const lang = detect();
   const dict = dicts[lang] || {};
   const fallback = dicts.en || {};
@@ -36,9 +61,22 @@
 
   window.I18N = { lang, locale: { fr: 'fr-FR', en: 'en-GB', es: 'es-ES', de: 'de-DE' }[lang], t, has,
     setLang(next) {
-      if (!LANGS[next] || next === lang) return;
-      try { localStorage.setItem(KEY, next); } catch (e) {}
-      window.location.reload(); // tous les contenus dynamiques sont reconstruits sans course
+      if (!supported(next) || next === lang) return;
+      // Recharger après la fin des enregistrements du compte ; en cas d'échec, rester
+      if (window.VALib?.pending) {
+        window.VALib.settle().then((ok) => {
+          if (ok) window.I18N.setLang(next);
+          else document.querySelectorAll('.va-lang select').forEach((s) => { s.value = lang; });
+        });
+        return;
+      }
+      const url = new URL(window.location.href);
+      // Sans stockage durable, le choix voyage dans l'adresse
+      if (remember(next)) url.searchParams.delete('lang');
+      else url.searchParams.set('lang', next);
+      // Rechargement : tous les contenus dynamiques sont reconstruits sans course
+      if (url.href === window.location.href) window.location.reload();
+      else window.location.replace(url.href);
     },
   };
   window.t = t;
@@ -156,7 +194,23 @@
     host.append(box);
   }
 
+  // Choix porté par l'adresse (stockage indisponible) : le suivre sur les liens internes
+  function keepInLinks() {
+    if (fromUrl !== lang || remember(lang)) return;
+    document.addEventListener('click', (event) => {
+      const link = event.target.closest?.('a[href]');
+      if (!link) return;
+      const url = attempt(() => new URL(link.getAttribute('href'), window.location.href));
+      if (!url || url.origin !== window.location.origin || link.getAttribute('href').startsWith('#')) return;
+      url.searchParams.set('lang', lang);
+      link.setAttribute('href', url.href);
+    }, true);
+  }
+
   function start() {
+    keepInLinks();
+    // Retour arrière vers une page restaurée avec l'ancienne langue
+    window.addEventListener('pageshow', (event) => { if (event.persisted && detect() !== lang) window.location.reload(); });
     selector();
     apply(document.body);
     // Contenus ajoutés ensuite par les scripts (menus, états, messages)

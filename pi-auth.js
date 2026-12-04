@@ -167,11 +167,22 @@
     box.appendChild(label);
     const note = document.createElement('small');
     note.className = 'va-account-note';
-    note.textContent = text('auth.deviceData', 'Statistiques, favoris, listes et notes : suivi sur cet appareil, non synchronisé avec un compte.');
+    const library = window.VALib?.mode;
+    note.textContent = state === 'signed_in' && library === 'account'
+      ? text('lib.synced', 'Favoris, listes, notes et historique synchronisés avec ce compte.')
+      : state === 'signed_in' && library
+        ? text(library === 'pending' ? 'lib.loading' : 'lib.unavailable', 'Bibliothèque du compte indisponible.')
+        : text('auth.deviceData', 'Statistiques, favoris, listes et notes : suivi sur cet appareil, non synchronisé avec un compte.');
 
     if (state === 'signed_in') {
       label.textContent = text('auth.connected', 'Connecté avec Pi') + ' · @' + user.username;
-      button(text('auth.logout', 'Se déconnecter'), () => window.piAuth.logout());
+      button(text('auth.logout', 'Se déconnecter'), async (e) => {
+        const b = e.currentTarget;
+        b.disabled = true;
+        // Attendre la fin des enregistrements ; en cas d'échec on reste connecté
+        if (await (window.VALib?.settle() ?? true)) window.piAuth.logout();
+        else b.disabled = false;
+      });
     } else if (state === 'connecting') {
       label.textContent = text('auth.connecting', 'Connexion à Pi…');
       button(text('auth.cancel', 'Annuler'), () => window.piAuth.logout());
@@ -188,6 +199,8 @@
         ? text('auth.error', 'Connexion impossible pour le moment.')
         : text('auth.signedOut', 'Compte gratuit, sans abonnement.');
       button(text('auth.login', 'Se connecter avec Pi'), () => connect());
+      // Reprise impossible : permettre de revenir au mode invité
+      if (state === 'error' && pref.get()) button(text('auth.logout', 'Se déconnecter'), () => window.piAuth.logout());
     }
     box.appendChild(note);
   }
@@ -218,6 +231,7 @@
     }
   });
 
+  document.addEventListener('va:library', render);
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
   else start();
 })();

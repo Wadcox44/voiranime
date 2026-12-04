@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8"/>
   <script src="js/env.js"></script>
+  <script src="js/library.js"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>VoirAnime — Ratings</title>
   <link rel="stylesheet" href="style.css"/>
@@ -250,6 +251,7 @@
   </style>
  <script src="js/i18n-dict.js"></script>
  <script src="js/i18n.js"></script>
+ <script src="pi-auth.js" defer></script>
   <script src="featuresManager.js"></script>
   <script src="premiumManager.js"></script>
 </head>
@@ -308,8 +310,8 @@
 <script>
 (function() {
   function el(id) { return document.getElementById(id); }
-  function getRatings() { try { return JSON.parse(localStorage.getItem('VoirAnime_ratings')||'{}'); } catch { return {}; } }
-  function getHist()    { try { return JSON.parse(localStorage.getItem('VoirAnime_history')||'[]'); } catch { return []; } }
+  function getRatings() { try { return JSON.parse(window.VALib.getItem('VoirAnime_ratings')||'{}'); } catch { return {}; } }
+  function getHist()    { try { return JSON.parse(window.VALib.getItem('VoirAnime_history')||'[]'); } catch { return []; } }
 
   function render() {
     const ratings = getRatings();
@@ -333,7 +335,7 @@
     hist.forEach(h => { histMap[String(h.id)] = h; });
 
     entries.forEach(([id, note]) => {
-      const info  = histMap[id] || {};
+      const info  = histMap[id] || window.VALib.meta(id) || {};
       const card  = document.createElement('a');
       card.href      = `anime.html?id=${id}`;
       card.className = 'subpage-card';
@@ -352,6 +354,7 @@
   }
 
   render();
+  document.addEventListener('va:library', render);
 })();
 </script>
 <script>

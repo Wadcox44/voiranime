@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8"/>
   <script src="js/env.js"></script>
+  <script src="js/library.js"></script>
   <script src="js/anime-data.js"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>VoirAnime — Profile</title>
@@ -1383,16 +1384,16 @@
 
   /* ── Données localStorage ── */
   function getFavs() {
-    try { return JSON.parse(localStorage.getItem('VoirAnime_favs') || '[]'); } catch { return []; }
+    try { return JSON.parse(window.VALib.getItem('VoirAnime_favs') || '[]'); } catch { return []; }
   }
   function getHistory() {
-    try { return JSON.parse(localStorage.getItem('VoirAnime_history') || '[]'); } catch { return []; }
+    try { return JSON.parse(window.VALib.getItem('VoirAnime_history') || '[]'); } catch { return []; }
   }
   function getRatings() {
-    try { return JSON.parse(localStorage.getItem('VoirAnime_ratings') || '{}'); } catch { return {}; }
+    try { return JSON.parse(window.VALib.getItem('VoirAnime_ratings') || '{}'); } catch { return {}; }
   }
   function getWatchList() {
-    try { return JSON.parse(localStorage.getItem('VoirAnime_watchStatus') || '{}'); } catch { return {}; }
+    try { return JSON.parse(window.VALib.getItem('VoirAnime_watchStatus') || '{}'); } catch { return {}; }
   }
 
   /* ── Compteurs boutons navigation ── */
@@ -1405,9 +1406,10 @@
     const navHist   = el('navHistCount');
     const navRating = el('navRatingCount');
 
-    if (navFav)    navFav.textContent    = fav.length    ? fav.length    + ' anime'  : 'Empty';
-    if (navHist)   navHist.textContent   = hist.length   ? hist.length   + ' visited' : 'Empty';
-    if (navRating) navRating.textContent = Object.keys(ratings).length ? Object.keys(ratings).length + ' rated' : 'Empty';
+    const count = (n, key) => (n ? window.t(key, n) : window.t('lib.empty'));
+    if (navFav)    navFav.textContent    = count(fav.length, 'lib.count_fav');
+    if (navHist)   navHist.textContent   = count(hist.length, 'lib.count_visited');
+    if (navRating) navRating.textContent = count(Object.keys(ratings).length, 'lib.count_rated');
   }
 
   /* ── Pseudo Pi vérifié (suit la connexion / déconnexion) ── */
@@ -1553,17 +1555,6 @@
   function saveAvatar(avatarId, img) {
     img = img || (getAvatarCache()[avatarId] || '');
     localStorage.setItem(AVATAR_KEY, JSON.stringify({ id: String(avatarId), img: img }));
-    // Sync Firestore si connecté
-    const piUser = window.piAuth?.getUser?.() || (() => {
-      try { return JSON.parse(localStorage.getItem('pi_user')); } catch { return null; }
-    })();
-    if (piUser?.uid) {
-      window.VA_ENV.fetch('/api/favorites', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'setAvatar', piUserId: piUser.uid, avatarId }),
-      }).catch(() => {});
-    }
   }
 
   function initAvatar() {
@@ -2773,6 +2764,11 @@
   renderSubscriptionStatus();
   renderPremiumStats();
   renderUpcomingReleases();
+  document.addEventListener('va:library', function (e) {
+    renderNavCounts();
+    renderStats();
+    if (e.detail.mode === 'account' || e.detail.mode === 'guest') { renderPremiumStats(); renderUpcomingReleases(); }
+  });
 
   /* Nettoyage des timers Sorties au déchargement / mise en arrière-plan */
   function _stopSortiesTimers() {

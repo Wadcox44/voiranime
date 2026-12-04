@@ -239,5 +239,18 @@
   "w.empty_done": ["Aucun anime terminé pour le moment.", "No completed anime yet.", "Aún no hay animes terminados.", "Noch keine Anime beendet."],
   "w.empty_here": ["Aucun anime ici.", "No anime here.", "No hay animes aquí.", "Hier sind keine Anime."],
   "e.done": ["Animes terminés", "Completed anime", "Animes terminados", "Beendete Anime"],
-  "e.hint": ["Termine des animes pour voir tes heures cumulées.", "Finish anime to see your total hours.", "Termina animes para ver tus horas acumuladas.", "Beende Anime, um deine Gesamtstunden zu sehen."]
+  "e.hint": ["Termine des animes pour voir tes heures cumulées.", "Finish anime to see your total hours.", "Termina animes para ver tus horas acumuladas.", "Beende Anime, um deine Gesamtstunden zu sehen."],
+  "lib.loading": ["Chargement de votre bibliothèque…", "Loading your library…", "Cargando tu biblioteca…", "Deine Bibliothek wird geladen…"],
+  "lib.unavailable": ["Bibliothèque du compte indisponible. Rien n'est enregistré.", "Account library unavailable. Nothing is being saved.", "Biblioteca de la cuenta no disponible. No se guarda nada.", "Kontobibliothek nicht verfügbar. Es wird nichts gespeichert."],
+  "lib.save_failed": ["Modification non enregistrée. Réessaie.", "Change not saved. Try again.", "Cambio no guardado. Inténtalo de nuevo.", "Änderung nicht gespeichert. Versuche es erneut."],
+  "lib.full": ["Limite de 500 animés distincts atteinte (tous types confondus).", "Limit of 500 distinct anime reached (all lists combined).", "Límite de 500 animes distintos alcanzado (todas las listas).", "Limit von 500 verschiedenen Anime erreicht (alle Listen zusammen)."],
+  "lib.retry": ["Réessayer", "Retry", "Reintentar", "Erneut versuchen"],
+  "lib.synced": ["Favoris, statuts, notes et historique récent synchronisés avec ce compte (500 animés distincts au total, 50 visites). Avatar, « membre depuis », temps passé et ordre des favoris restent propres à cet appareil.", "Favorites, statuses, ratings and recent history are synced with this account (500 distinct anime in total, 50 visits). Avatar, \"member since\", time spent and favorites order stay on this device.", "Favoritos, estados, notas e historial reciente sincronizados con esta cuenta (500 animes distintos en total, 50 visitas). El avatar, «miembro desde», el tiempo en el sitio y el orden de favoritos son propios de este dispositivo.", "Favoriten, Status, Bewertungen und letzter Verlauf werden mit diesem Konto synchronisiert (insgesamt 500 verschiedene Anime, 50 Besuche). Avatar, „Mitglied seit“, Verweildauer und Favoritenreihenfolge bleiben auf diesem Gerät."],
+  "lib.saving": ["Enregistrement…", "Saving…", "Guardando…", "Wird gespeichert…"],
+  "lib.saved": ["Enregistré.", "Saved.", "Guardado.", "Gespeichert."],
+  "lib.not_saved": ["Des modifications n'ont peut-être pas été enregistrées. Vérifie ta bibliothèque.", "Some changes may not have been saved. Check your library.", "Puede que algunos cambios no se hayan guardado. Revisa tu biblioteca.", "Einige Änderungen wurden möglicherweise nicht gespeichert. Prüfe deine Bibliothek."],
+  "lib.empty": ["Vide", "Empty", "Vacío", "Leer"],
+  "lib.count_fav": ["{0} anime", "{0} anime", "{0} animes", "{0} Anime"],
+  "lib.count_visited": ["{0} visités", "{0} visited", "{0} visitados", "{0} besucht"],
+  "lib.count_rated": ["{0} notés", "{0} rated", "{0} valorados", "{0} bewertet"]
 }

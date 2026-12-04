@@ -3,6 +3,7 @@
 <head> 
   <meta charset="UTF-8"/>
   <script src="js/env.js"></script>
+  <script src="js/library.js"></script>
   <script src="js/anime-data.js"></script>
   <script src="js/nav-state.js"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
@@ -547,18 +548,21 @@ function showToast(msg) {
 
 /* ── Favorites ── */
 function getFavs() {
-  try { return JSON.parse(localStorage.getItem('VoirAnime_favs') || '[]'); } catch { return []; }
+  try { return JSON.parse(window.VALib.getItem('VoirAnime_favs') || '[]'); } catch { return []; }
 }
-function saveFavs(f) { localStorage.setItem('VoirAnime_favs', JSON.stringify(f)); }
+function saveFavs(f) { return window.VALib.setItem('VoirAnime_favs', JSON.stringify(f)); }
 function isFav(id) { return getFavs().some(f => Number(f.id) === Number(id)); }
 function toggleFav(id, title, img) {
   const numId = Number(id);
   const favs  = getFavs();
   const idx   = favs.findIndex(f => Number(f.id) === numId);
-  if (idx > -1) { favs.splice(idx, 1); showToast(`💔 ${title} retiré des favoris`); }
-  else          { favs.unshift({ id: numId, title, img }); showToast(`❤ ${title} ajouté aux favoris`); }
-  saveFavs(favs);
-  return idx === -1;
+  const adding = idx === -1;
+  if (adding && favs.length >= window.VALib.LIMIT) { showToast(window.t('lib.full')); return false; }
+  if (adding) favs.unshift({ id: numId, title, img });
+  else favs.splice(idx, 1);
+  if (!saveFavs(favs)) return !adding;
+  if (window.VALib.mode !== 'account') showToast(window.t(adding ? 'fav.added' : 'fav.removed', title));
+  return adding;
 }
 
 /* ── Données anime : module commun js/anime-data.js ── */
@@ -618,6 +622,16 @@ function buildCard(anime) {
 
   return card;
 }
+
+/* Cœurs des cartes : suivre la bibliothèque active */
+document.addEventListener('va:library', () => {
+  document.querySelectorAll('.card-fav-btn[data-fav-id]').forEach((btn) => {
+    const active = isFav(Number(btn.dataset.favId));
+    btn.classList.toggle('active', active);
+    const svg = btn.querySelector('svg');
+    if (svg) { svg.setAttribute('fill', active ? 'currentColor' : 'none'); svg.setAttribute('stroke', active ? '#ef4444' : 'currentColor'); }
+  });
+});
 
 /* ── État de la liste dans l'URL (restauré au retour d'une fiche) ── */
 const ASC_SORTS = ['title', 'rank'];

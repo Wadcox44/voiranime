@@ -8,13 +8,13 @@
 
   /* ── Helpers localStorage ── */
   function getWatchList() {
-    try { return JSON.parse(localStorage.getItem('VoirAnime_watchStatus') || '{}'); } catch { return {}; }
+    try { return JSON.parse(window.VALib.getItem('VoirAnime_watchStatus') || '{}'); } catch { return {}; }
   }
   function getFavs() {
-    try { return JSON.parse(localStorage.getItem('VoirAnime_favs') || '[]'); } catch { return []; }
+    try { return JSON.parse(window.VALib.getItem('VoirAnime_favs') || '[]'); } catch { return []; }
   }
   function getHistory() {
-    try { return JSON.parse(localStorage.getItem('VoirAnime_history') || '[]'); } catch { return []; }
+    try { return JSON.parse(window.VALib.getItem('VoirAnime_history') || '[]'); } catch { return []; }
   }
   function getDismissed() {
     try { return JSON.parse(localStorage.getItem('VoirAnime_alertsDismissed') || '[]'); } catch { return []; }

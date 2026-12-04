@@ -1,4 +1,5 @@
-// api/account.js — compte Pi gratuit : création à la première connexion, aucune donnée d'abonnement modifiée.
+// api/account.js — compte Pi gratuit : connexion (corps vide) et bibliothèque personnelle (actions listées
+// dans _library.js). Aucune donnée d'abonnement modifiée.
 // uid et pseudo viennent exclusivement de GET /v2/me (api/_auth.js), jamais du navigateur.
 
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
@@ -6,22 +7,25 @@ import { requireService } from './_env.js';
 import { requirePiUser } from './_auth.js';
 import { applyCors } from './_http.js';
 import { checkRateLimit } from './_rateLimit.js';
+import { parseRequest, handleLibrary } from './_library.js';
 
 const SEEN_INTERVAL_MS = 12 * 3600 * 1000;  // au plus une mise à jour de lastSeenAt par période
 const WINDOW_MS = 60 * 1000;
-const MAX_PER_WINDOW = 30;                  // par IP et par instance, avant tout appel externe
+const MAX_PER_WINDOW = 30;                  // connexions, par IP et par instance, avant tout appel externe
+const MAX_LIBRARY = 120;                    // bibliothèque, par IP puis par compte
 const hits = new Map();
 
-function tooMany(req) {
-  const ip = req.headers?.['x-real-ip'] || req.headers?.['x-forwarded-for']?.split(',')[0]?.trim() || 'unknown';
+const clientIp = (req) => req.headers?.['x-real-ip'] || req.headers?.['x-forwarded-for']?.split(',')[0]?.trim() || 'unknown';
+
+function tooMany(key, max) {
   const now = Date.now();
-  const entry = hits.get(ip);
+  const entry = hits.get(key);
   if (!entry || now - entry.start > WINDOW_MS) {
     if (hits.size >= 1000) hits.clear();
-    hits.set(ip, { start: now, count: 1 });
+    hits.set(key, { start: now, count: 1 });
     return false;
   }
-  return ++entry.count > MAX_PER_WINDOW;
+  return ++entry.count > max;
 }
 
 function emptyBody(body) {
@@ -40,13 +44,31 @@ export default async function handler(req, res) {
   }
   let body;
   try { body = req.body; } catch { return res.status(400).json({ error: 'BAD_REQUEST' }); }
-  if (!emptyBody(body)) return res.status(400).json({ error: 'BAD_REQUEST' });
-  if (tooMany(req)) return res.status(429).json({ error: 'TOO_MANY_REQUESTS' });
+  let request = null;
+  if (!emptyBody(body)) {
+    request = parseRequest(body);
+    if (!request) return res.status(400).json({ error: 'BAD_REQUEST' });
+  }
+  const ip = clientIp(req);
+  if (request ? tooMany(`lib:${ip}`, MAX_LIBRARY) : tooMany(ip, MAX_PER_WINDOW)) {
+    return res.status(429).json({ error: 'TOO_MANY_REQUESTS' });
+  }
   if (!requireService(res, 'data')) return;
 
   const me = await requirePiUser(req, res, { allowSandbox: true });
   if (!me) return;
   if (!me.username) return res.status(401).json({ error: 'UNAUTHORIZED' });
+
+  if (request) {
+    if (tooMany(`uid:${me.uid}`, MAX_LIBRARY)) return res.status(429).json({ error: 'TOO_MANY_REQUESTS' });
+    try {
+      const result = await handleLibrary(getFirestore(), me.uid, request);
+      return res.status(result.status).json(result.body);
+    } catch {
+      console.error('[account] Bibliothèque indisponible');
+      return res.status(503).json({ error: 'LIBRARY_UNAVAILABLE' });
+    }
+  }
 
   try {
     const db = getFirestore();

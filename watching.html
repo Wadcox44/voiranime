@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8"/>
   <script src="js/env.js"></script>
+  <script src="js/library.js"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>VoirAnime — Progression anime</title>
   <link rel="stylesheet" href="style.css"/>
@@ -65,6 +66,7 @@
   </style>
   <script src="js/i18n-dict.js"></script>
   <script src="js/i18n.js"></script>
+  <script src="pi-auth.js" defer></script>
   <script src="featuresManager.js"></script>
   <script src="premiumManager.js"></script>
 </head>
@@ -135,7 +137,7 @@
   };
 
   function getWatchStatus() {
-    try { return JSON.parse(localStorage.getItem('VoirAnime_watchStatus') || '{}'); } catch (_) { return {}; }
+    try { return JSON.parse(window.VALib.getItem('VoirAnime_watchStatus') || '{}'); } catch (_) { return {}; }
   }
 
   var currentStatus = 'planToWatch';
@@ -216,6 +218,7 @@
 
   loadAll();
   switchTab(currentStatus);
+  document.addEventListener('va:library', function () { loadAll(); switchTab(currentStatus); });
 })();
 </script>
 

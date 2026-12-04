@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8"/>
   <script src="js/env.js"></script>
+  <script src="js/library.js"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>VoirAnime — History</title>
   <link rel="stylesheet" href="style.css"/>
@@ -250,6 +251,7 @@
   </style>
   <script src="js/i18n-dict.js"></script>
   <script src="js/i18n.js"></script>
+  <script src="pi-auth.js" defer></script>
   <script src="featuresManager.js"></script>
   <script src="premiumManager.js"></script>
 </head>
@@ -314,8 +316,8 @@
 <script>
 (function() {
   function el(id) { return document.getElementById(id); }
-  function getHist() { try { return JSON.parse(localStorage.getItem('VoirAnime_history')||'[]'); } catch { return []; } }
-  function saveHist(h) { localStorage.setItem('VoirAnime_history', JSON.stringify(h)); }
+  function getHist() { try { return JSON.parse(window.VALib.getItem('VoirAnime_history')||'[]'); } catch { return []; } }
+  function saveHist(h) { window.VALib.setItem('VoirAnime_history', JSON.stringify(h)); }
 
   function timeAgo(ts) {
     const d = Date.now() - ts;
@@ -370,6 +372,7 @@
   });
 
   render();
+  document.addEventListener('va:library', render);
 })();
 </script>
 <script>

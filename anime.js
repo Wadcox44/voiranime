@@ -23,103 +23,34 @@ function showToast(msg, duration = 2800) {
 
 /* ── Favorites ── */
 function getFavs() {
-  try { return JSON.parse(localStorage.getItem('VoirAnime_favs') || '[]'); } catch { return []; }
+  try { return JSON.parse(window.VALib.getItem('VoirAnime_favs') || '[]'); } catch { return []; }
 }
-function saveFavs(f) { localStorage.setItem('VoirAnime_favs', JSON.stringify(f)); }
+function saveFavs(f) { return window.VALib.setItem('VoirAnime_favs', JSON.stringify(f)); }
 function isFav(id) { return getFavs().some(f => f.id === id); }
 
 async function toggleFav(id, title, img) {
   const favs   = getFavs();
   const idx    = favs.findIndex(f => f.id === id);
   const adding = idx === -1;
-  const piUser = window.piAuth?.getUser?.() || (() => {
-    try { return JSON.parse(localStorage.getItem('pi_user')); } catch { return null; }
-  })();
-
-  // ── Suppression ──────────────────────────────────────────────────────────
   if (!adding) {
     favs.splice(idx, 1);
-    saveFavs(favs);
-    showToast(t('anime.fav_removed', title));
-    if (piUser?.uid) {
-      window.VA_ENV.fetch('/api/favorites', {
-        method:  'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body:    JSON.stringify({ action: 'remove', piUserId: piUser.uid, animeId: id }),
-      }).catch(() => {});
-    }
+    if (!saveFavs(favs)) return true;
+    if (window.VALib.mode !== 'account') showToast(t('anime.fav_removed', title));
     return false;
   }
-
-  // ── Ajout : vérification serveur si connecté ─────────────────────────────
-  if (piUser?.uid) {
-    try {
-      const res  = await window.VA_ENV.fetch('/api/favorites', {
-        method:  'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body:    JSON.stringify({ action: 'add', piUserId: piUser.uid, animeId: id, title, img }),
-      });
-      const data = await res.json();
-
-      if (res.status === 403 && data.error === 'LIMIT_REACHED') {
-        showFavLimitModal(data.count, data.limit);
-        return false;
-      }
-      if (!res.ok) { showToast('⚠️ Server error'); return false; }
-
-    } catch {
-      if (favs.length >= 20) { showFavLimitModal(favs.length, 20); return false; }
-    }
-  } else {
-    if (favs.length >= 20) { showFavLimitModal(favs.length, 20); return false; }
-  }
-
+  if (favs.length >= window.VALib.LIMIT) { showToast(t('lib.full')); return false; }
   favs.unshift({ id, title, img });
-  saveFavs(favs);
-  showToast(t('anime.fav_added', title));
+  if (!saveFavs(favs)) return false;
+  if (window.VALib.mode !== 'account') showToast(t('anime.fav_added', title));
   return true;
-}
-
-/* ── Modal limite favoris Free ──────────────────────────────────────────── */
-function showFavLimitModal(count, limit) {
-  document.getElementById('favLimitModal')?.remove();
-  const modal = document.createElement('div');
-  modal.id        = 'favLimitModal';
-  modal.className = 'fav-limit-modal';
-  modal.innerHTML = `
-    <div class="fav-limit-box">
-      <div class="fav-limit-icon">❤️</div>
-      <h3 class="fav-limit-title">Favorites limit reached</h3>
-      <p class="fav-limit-msg">
-        You have reached the limit of <strong>${limit} favorites</strong> on the free plan.
-      </p>
-      <div class="fav-limit-bar">
-        <div class="fav-limit-fill" style="width:100%"></div>
-      </div>
-      <p class="fav-limit-count">${count} / ${limit}</p>
-      <a href="soutenir.html" class="fav-limit-cta">
-        ⭐ Go Premium — Unlimited favorites
-        <span class="fav-limit-price">from 1.99 Pi/month</span>
-      </a>
-      <button class="fav-limit-close" id="favLimitClose">Maybe later</button>
-    </div>
-  `;
-  document.body.appendChild(modal);
-  requestAnimationFrame(() => modal.classList.add('fav-limit-open'));
-  const close = () => {
-    modal.classList.remove('fav-limit-open');
-    setTimeout(() => modal.remove(), 300);
-  };
-  document.getElementById('favLimitClose').addEventListener('click', close);
-  modal.addEventListener('click', e => { if (e.target === modal) close(); });
 }
 
 /* ── History ── */
 function addToHistory(id, title, img, progress = 0, genres = []) {
   try {
-    const hist = JSON.parse(localStorage.getItem('VoirAnime_history') || '[]').filter(h => h.id !== id);
+    const hist = JSON.parse(window.VALib.getItem('VoirAnime_history') || '[]').filter(h => h.id !== id);
     hist.unshift({ id, title, img, progress, genres, ts: Date.now() });
-    localStorage.setItem('VoirAnime_history', JSON.stringify(hist.slice(0, 20)));
+    window.VALib.setItem('VoirAnime_history', JSON.stringify(hist.slice(0, 20)));
   } catch {}
 }
 
@@ -593,6 +524,15 @@ function renderDetail(anime) {
     });
   });
 
+  document.addEventListener('va:library', () => {
+    const active = isFav(id);
+    favBtns.forEach(b => {
+      b.classList.toggle('active', active);
+      const s = b.querySelector('svg');
+      if (s) { s.setAttribute('fill', active ? 'currentColor':'none'); s.setAttribute('stroke', active ? 'var(--pink)':'currentColor'); }
+    });
+  });
+
   // Synopsis + expand
   const synEl = el('animeSynopsis');
   synEl.textContent = synopsis;
@@ -842,14 +782,14 @@ function hidePageLoader() {
    NOTATION PERSONNELLE (1–10 étoiles)
 ────────────────────────────────────── */
 function getRatings() {
-  try { return JSON.parse(localStorage.getItem('VoirAnime_ratings') || '{}'); }
+  try { return JSON.parse(window.VALib.getItem('VoirAnime_ratings') || '{}'); }
   catch { return {}; }
 }
 function saveRating(animeId, value) {
   const r = getRatings();
   if (value === null) delete r[String(animeId)];
   else r[String(animeId)] = value;
-  localStorage.setItem('VoirAnime_ratings', JSON.stringify(r));
+  return window.VALib.setItem('VoirAnime_ratings', JSON.stringify(r));
 }
 
 /* ──────────────────────────────────────
@@ -858,7 +798,7 @@ function saveRating(animeId, value) {
 const WATCH_KEY = 'VoirAnime_watchStatus';
 
 function getWatchList() {
-  try { return JSON.parse(localStorage.getItem(WATCH_KEY) || '{}'); } catch { return {}; }
+  try { return JSON.parse(window.VALib.getItem(WATCH_KEY) || '{}'); } catch { return {}; }
 }
 
 function setWatchStatus(animeId, status, animeData) {
@@ -875,7 +815,7 @@ function setWatchStatus(animeId, status, animeData) {
       addedAt:  Date.now(),
     };
   }
-  localStorage.setItem(WATCH_KEY, JSON.stringify(list));
+  return window.VALib.setItem(WATCH_KEY, JSON.stringify(list));
 }
 
 function getWatchStatus(animeId) {
@@ -894,19 +834,24 @@ function initWatchStatus(animeId, animeData) {
     btn.classList.toggle('active', btn.dataset.status === current);
   });
 
+  document.addEventListener('va:library', () => {
+    const status = getWatchStatus(animeId);
+    btns.forEach(b => b.classList.toggle('active', b.dataset.status === status));
+  });
+
   btns.forEach(btn => {
     btn.addEventListener('click', () => {
       const newStatus = btn.dataset.status;
       const isSame = newStatus === getWatchStatus(animeId);
 
       // Toggle off if clicking same button
-      setWatchStatus(animeId, isSame ? null : newStatus, animeData);
+      if (!setWatchStatus(animeId, isSame ? null : newStatus, animeData)) return;
 
       btns.forEach(b => b.classList.remove('active'));
       if (!isSame) btn.classList.add('active');
 
       const labels = { watching: t('watch.label_watching'), completed: t('watch.label_completed'), planToWatch: t('watch.label_plan') };
-      showToast(isSame ? t('watch.removed') : labels[newStatus]);
+      if (window.VALib.mode !== 'account') showToast(isSame ? t('watch.removed') : labels[newStatus]);
     });
   });
 }
@@ -938,6 +883,7 @@ function initRating(animeId) {
   }
 
   render();
+  document.addEventListener('va:library', () => { current = getRatings()[String(animeId)] || 0; render(); });
 
   stars.querySelectorAll('.rating-star').forEach(btn => {
     const v = Number(btn.dataset.v);
@@ -947,15 +893,15 @@ function initRating(animeId) {
 
     btn.addEventListener('click', () => {
       current = (current === v) ? 0 : v;
-      saveRating(animeId, current || null);
+      if (!saveRating(animeId, current || null)) return;
       render();
-      showToast(current ? 'Note enregistrée' : 'Note supprimée');
+      if (window.VALib.mode !== 'account') showToast(current ? 'Note enregistrée' : 'Note supprimée');
     });
   });
 
   clearBtn?.addEventListener('click', () => {
+    if (!saveRating(animeId, null)) return;
     current = 0;
-    saveRating(animeId, null);
     render();
   });
 }

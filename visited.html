@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>VoirAnime — Animes visités</title>
   <link rel="stylesheet" href="style.css"/>
+  <script src="js/env.js"></script>
+  <script src="js/library.js"></script>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;900&display=swap" rel="stylesheet">
   <style>
     /* ── Logo néon ── */
@@ -124,10 +126,11 @@
 
 <script src="js/i18n-dict.js"></script>
 <script src="js/i18n.js"></script>
+<script src="pi-auth.js" defer></script>
 <script>
 (function () {
   function getHistory() {
-    try { return JSON.parse(localStorage.getItem('VoirAnime_history') || '[]'); } catch (_) { return []; }
+    try { return JSON.parse(window.VALib.getItem('VoirAnime_history') || '[]'); } catch (_) { return []; }
   }
 
   function timeAgo(ts) {
@@ -220,6 +223,7 @@
   } else {
     init();
   }
+  document.addEventListener('va:library', function () { allAnimes = dedupe(getHistory()); render(currentSort); });
 })();
 </script>
 

@@ -105,12 +105,12 @@ function showToast(msg, duration = 2800) {
    pour garantir comparaison cohérente (=== entre number et string échouait)
 ────────────────────────────────────── */
 function getFavs() {
-  try { return JSON.parse(localStorage.getItem('VoirAnime_favs') || '[]'); }
+  try { return JSON.parse(window.VALib.getItem('VoirAnime_favs') || '[]'); }
   catch { return []; }
 }
 
 function saveFavs(favs) {
-  localStorage.setItem('VoirAnime_favs', JSON.stringify(favs));
+  return window.VALib.setItem('VoirAnime_favs', JSON.stringify(favs));
 }
 
 function isFav(id) {
@@ -123,161 +123,28 @@ async function toggleFav(id, title, img) {
   const favs    = getFavs();
   const idx     = favs.findIndex(f => Number(f.id) === numId);
   const adding  = idx === -1;
-  const piUser  = window.piAuth?.getUser?.() || (() => {
-    try { return JSON.parse(localStorage.getItem('pi_user')); } catch { return null; }
-  })();
-
-  // ── Suppression ──────────────────────────────────────────────────────────
   if (!adding) {
     favs.splice(idx, 1);
-    saveFavs(favs);
-    showToast(t('fav.removed', title));
+    if (!saveFavs(favs)) return true;
+    if (window.VALib.mode !== 'account') showToast(t('fav.removed', title));
     updateFavUI();
     renderFavoritesSection();
-
-    // Sync serveur si connecté (non bloquant)
-    if (piUser?.uid) {
-      window.VA_ENV.fetch('/api/favorites', {
-        method:  'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body:    JSON.stringify({ action: 'remove', piUserId: piUser.uid, animeId: numId }),
-      }).catch(() => {});
-    }
     return false;
   }
-
-  // ── Ajout : vérification serveur si connecté ─────────────────────────────
-  if (piUser?.uid) {
-    try {
-      const res  = await window.VA_ENV.fetch('/api/favorites', {
-        method:  'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body:    JSON.stringify({ action: 'add', piUserId: piUser.uid, animeId: numId, title, img }),
-      });
-      const data = await res.json();
-
-      if (res.status === 403 && data.error === 'LIMIT_REACHED') {
-        showFavLimitModal(data.count, data.limit);
-        return false;
-      }
-
-      if (!res.ok) {
-        showToast('⚠️ ' + (data.error || 'Server error'));
-        return false;
-      }
-
-    } catch (e) {
-      // Réseau indisponible → fallback localStorage avec vérification locale
-      console.warn('[fav] Server check failed, fallback to local limit');
-      if (favs.length >= 20) {
-        showFavLimitModal(favs.length, 20);
-        return false;
-      }
-    }
-  } else {
-    // Pas connecté à Pi → limite locale 20
-    if (favs.length >= 20) {
-      showFavLimitModal(favs.length, 20);
-      return false;
-    }
-  }
-
-  // ── Ajout local ──────────────────────────────────────────────────────────
+  if (favs.length >= window.VALib.LIMIT) { showToast(t('lib.full')); return false; }
   favs.unshift({ id: numId, title, img });
-  saveFavs(favs);
-  showToast(t('fav.added', title));
+  if (!saveFavs(favs)) return false;
+  if (window.VALib.mode !== 'account') showToast(t('fav.added', title));
   updateFavUI();
   renderFavoritesSection();
   return true;
-}
-
-/* ── Modal limite favoris Free ──────────────────────────────────────────── */
-function showFavLimitModal(count, limit) {
-  // Supprimer un éventuel modal existant
-  document.getElementById('favLimitModal')?.remove();
-
-  const modal = document.createElement('div');
-  modal.id        = 'favLimitModal';
-  modal.className = 'fav-limit-modal';
-  modal.innerHTML = `
-    <div class="fav-limit-box">
-      <div class="fav-limit-icon">❤️</div>
-      <h3 class="fav-limit-title">Favorites limit reached</h3>
-      <p class="fav-limit-msg">
-        You have reached the limit of <strong>${limit} favorites</strong> on the free plan.
-      </p>
-      <div class="fav-limit-bar">
-        <div class="fav-limit-fill" style="width:100%"></div>
-      </div>
-      <p class="fav-limit-count">${count} / ${limit}</p>
-      <a href="soutenir.html" class="fav-limit-cta">
-        ⭐ Go Premium — Unlimited favorites
-        <span class="fav-limit-price">from 1.99 Pi/month</span>
-      </a>
-      <button class="fav-limit-close" id="favLimitClose">Maybe later</button>
-    </div>
-  `;
-
-  document.body.appendChild(modal);
-  requestAnimationFrame(() => modal.classList.add('fav-limit-open'));
-
-  const close = () => {
-    modal.classList.remove('fav-limit-open');
-    setTimeout(() => modal.remove(), 300);
-  };
-
-  document.getElementById('favLimitClose').addEventListener('click', close);
-  modal.addEventListener('click', e => { if (e.target === modal) close(); });
 }
 
 function updateFavUI() {
   const favs      = getFavs();
   const count     = favs.length;
   const badge     = el('navFavCount');
-  const isPremium = window.VA_isPremium?.() || false;
-  const FREE_LIMIT = 20;
-
-  // Badge navbar : count + indicateur limite si Free proche du max
-  if (badge) {
-    badge.textContent = count;
-    // Alerte visuelle si Free et ≥ 16/20
-    if (!isPremium && count >= FREE_LIMIT * 0.8) {
-      badge.classList.add('fav-badge-warning');
-    } else {
-      badge.classList.remove('fav-badge-warning');
-    }
-  }
-
-  // Indicateur de progression sous le badge navbar (Free uniquement)
-  if (!isPremium) {
-    let progressEl = el('navFavProgress');
-    if (!progressEl) {
-      const favBtn = badge?.closest('a, button');
-      if (favBtn) {
-        progressEl = document.createElement('div');
-        progressEl.id        = 'navFavProgress';
-        progressEl.className = 'nav-fav-progress';
-        favBtn.appendChild(progressEl);
-      }
-    }
-    if (progressEl) {
-      const pct = Math.min((count / FREE_LIMIT) * 100, 100);
-      progressEl.innerHTML = `<div class="nav-fav-progress-fill" style="width:${pct}%"></div>`;
-      progressEl.title     = `${count} / ${FREE_LIMIT} favorites`;
-      progressEl.style.display = count > 0 ? 'block' : 'none';
-    }
-
-    // Tooltip sur les boutons ❤ si limite atteinte
-    document.querySelectorAll('[data-fav-id]').forEach(btn => {
-      if (count >= FREE_LIMIT && !isFav(Number(btn.dataset.favId))) {
-        btn.title = `Favorites limit reached (${FREE_LIMIT}). Go Premium for unlimited.`;
-        btn.classList.add('fav-btn-at-limit');
-      } else {
-        btn.title = '';
-        btn.classList.remove('fav-btn-at-limit');
-      }
-    });
-  }
+  if (badge) badge.textContent = count;
 
   document.querySelectorAll('[data-fav-id]').forEach(btn => {
     const id     = Number(btn.dataset.favId);
@@ -292,7 +159,7 @@ function updateFavUI() {
    WATCH HISTORY
 ────────────────────────────────────── */
 function getHistory() {
-  try { return JSON.parse(localStorage.getItem('VoirAnime_history') || '[]'); }
+  try { return JSON.parse(window.VALib.getItem('VoirAnime_history') || '[]'); }
   catch { return []; }
 }
 
@@ -300,7 +167,7 @@ function addToHistory(id, title, img, progress = 0) {
   const numId = Number(id);
   const hist  = getHistory().filter(h => Number(h.id) !== numId);
   hist.unshift({ id: numId, title, img, progress, ts: Date.now() });
-  localStorage.setItem('VoirAnime_history', JSON.stringify(hist.slice(0, 20)));
+  window.VALib.setItem('VoirAnime_history', JSON.stringify(hist.slice(0, 20)));
 }
 
 /* ──────────────────────────────────────
@@ -756,6 +623,19 @@ function renderFavoritesSection() {
   updatePersonalZone();
 }
 
+/* Cœurs des cartes : suivre la bibliothèque active */
+document.addEventListener('va:library', () => {
+  document.querySelectorAll('.card-fav-btn[data-fav-id]').forEach((btn) => {
+    const active = isFav(Number(btn.dataset.favId));
+    btn.classList.toggle('active', active);
+    const svg = btn.querySelector('svg');
+    if (svg) { svg.setAttribute('fill', active ? 'currentColor' : 'none'); svg.setAttribute('stroke', active ? '#ef4444' : 'currentColor'); }
+  });
+  updateFavUI();
+  renderFavoritesSection();
+  renderContinueWatching();
+});
+
 /* ──────────────────────────────────────
    CONTINUE WATCHING
 ────────────────────────────────────── */
@@ -1150,7 +1030,7 @@ async function loadForYou() {
 
   const history   = getHistory();
   const favs      = getFavs();
-  try { var watchList = JSON.parse(localStorage.getItem('VoirAnime_watchStatus') || '{}'); }
+  try { var watchList = JSON.parse(window.VALib.getItem('VoirAnime_watchStatus') || '{}'); }
   catch { var watchList = {}; }
   const watchArr  = Object.values(watchList);
 

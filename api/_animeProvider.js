@@ -82,7 +82,7 @@ export function normalizePath(path) {
 const URL_KEY = /(^url$|_url$)/;
 const YT_ID = /^[A-Za-z0-9_-]{11}$/;
 
-function safeUrl(v) {
+export function safeUrl(v) {
   if (typeof v !== 'string' || /[\s"'<>`\\]/.test(v)) return null;
   try {
     const u = new URL(v);
@@ -91,7 +91,7 @@ function safeUrl(v) {
 }
 
 // Neutralise < > " (l'interface insère certains champs en HTML), sans toucher aux apostrophes.
-function safeText(v) {
+export function safeText(v) {
   return v.replace(/</g, '‹').replace(/>/g, '›')
     .replace(/(^|[\s(\[:])"/g, '$1“').replace(/"/g, '”');
 }
