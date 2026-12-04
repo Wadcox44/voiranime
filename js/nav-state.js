@@ -7,12 +7,35 @@
   const LIST = /^\/(index(\.html)?|catalogue(\.html)?)?(\?[^#]{0,600})?$/;
   const DETAIL = /^\/anime(\.html)?$/;
 
+  const FRESH_MS = 15000; // sans référent : seul un contexte tout juste enregistré est repris
+
+  const valid = (c) => (c && typeof c.url === 'string' && LIST.test(c.url) ? c : null);
   const read = () => {
-    try {
-      const c = JSON.parse(sessionStorage.getItem(KEY));
-      return c && typeof c.url === 'string' && LIST.test(c.url) ? c : null;
-    } catch (_) { return null; }
+    try { return valid(JSON.parse(sessionStorage.getItem(KEY))); } catch (_) { return null; }
   };
+  const drop = () => { try { sessionStorage.removeItem(KEY); } catch (_) {} };
+
+  function referrerPath() {
+    try {
+      const r = new URL(document.referrer);
+      return r.origin === location.origin ? r.pathname + r.search : '';
+    } catch (_) { return ''; }
+  }
+
+  // Contexte propre à cette fiche (conservé dans son entrée d'historique) : jamais un ancien parcours.
+  function detailContext() {
+    const kept = valid(history.state?.vaCtx);
+    if (kept) return kept;
+    const from = referrerPath();
+    const stored = read();
+    let c = null;
+    if (from && LIST.test(from)) c = { url: from, y: stored?.url === from ? stored.y : 0 };
+    else if (from && DETAIL.test(from.split('?')[0])) c = stored;
+    else if (!document.referrer && stored && Date.now() - stored.ts < FRESH_MS) c = stored;
+    if (c) history.replaceState({ ...history.state, vaCtx: { url: c.url, y: c.y } }, '');
+    else drop();
+    return c;
+  }
   const write = (c) => { try { sessionStorage.setItem(KEY, JSON.stringify(c)); } catch (_) {} };
   const here = () => location.pathname + location.search;
 
@@ -25,9 +48,15 @@
   let scroller = () => null; // conteneur défilant autre que la fenêtre (recherche de l'accueil)
 
   function save() {
+    if (DETAIL.test(location.pathname)) {
+      const c = valid(history.state?.vaCtx);
+      if (c) write({ url: c.url, y: c.y, ts: Date.now() });
+      else drop();
+      return;
+    }
     if (!LIST.test(here())) return;
     const box = scroller();
-    write({ url: here(), y: box ? box.scrollTop : window.scrollY });
+    write({ url: here(), y: box ? box.scrollTop : window.scrollY, ts: Date.now() });
   }
 
   // À appeler après le rendu des résultats : restaure une seule fois, au retour.
@@ -45,23 +74,28 @@
   }
 
   function addBackButton() {
+    const ctx = detailContext();
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'va-back-btn';
     btn.id = 'vaBackBtn';
     btn.textContent = '← ' + window.VA_TXT('ux.back', 'Retour');
     btn.addEventListener('click', () => {
-      const c = read();
-      let from = null;
-      try {
-        const r = new URL(document.referrer);
-        if (r.origin === location.origin && LIST.test(r.pathname + r.search)) from = r;
-      } catch (_) {}
-      if (from && history.length > 1) { history.back(); return; }
-      if (c) write({ ...c, back: true });
-      location.replace(c ? c.url : '/catalogue.html');
+      const from = referrerPath();
+      if (from && LIST.test(from) && history.length > 1) { history.back(); return; }
+      if (ctx) write({ url: ctx.url, y: ctx.y, ts: Date.now(), back: true });
+      location.replace(ctx ? ctx.url : '/catalogue.html');
     });
     document.body.appendChild(btn);
+
+    // En haut à gauche, juste sous la barre de navigation (hauteur variable selon l'écran)
+    const nav = document.getElementById('navbar');
+    if (!nav) return;
+    const place = () => { btn.style.top = Math.max(nav.getBoundingClientRect().bottom, 0) + 8 + 'px'; };
+    place();
+    window.addEventListener('resize', place, { passive: true });
+    window.addEventListener('scroll', place, { passive: true });
+    if (window.ResizeObserver) new ResizeObserver(place).observe(nav);
   }
 
   // Retour par le cache de navigation : retirer le voile de transition resté affiché.

@@ -621,6 +621,7 @@ function initSearch() {
   });
 
   clearBtn.addEventListener('click', () => {
+    cancelSearch();
     input.value = '';
     overlay.classList.remove('active');
     el('searchResultsGrid').innerHTML = '';
@@ -628,6 +629,7 @@ function initSearch() {
   });
 
   closeBtn.addEventListener('click', () => {
+    cancelSearch();
     overlay.classList.remove('active');
     expand.classList.remove('active');
     input.value = '';
@@ -636,7 +638,7 @@ function initSearch() {
 
   input.addEventListener('input', () => {
     const q = input.value.trim();
-    clearTimeout(state.searchTimer);
+    cancelSearch();
     if (q.length < 2) {
       overlay.classList.remove('active');
       setHomeState(null);
@@ -647,6 +649,7 @@ function initSearch() {
 
   input.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
+      cancelSearch();
       overlay.classList.remove('active');
       expand.classList.remove('active');
       input.value = '';
@@ -670,6 +673,13 @@ function initSearch() {
     expand.classList.add('active');
     performSearch(q);
   }
+}
+
+// Annule le délai en attente et ignore toute réponse encore en cours
+function cancelSearch() {
+  clearTimeout(state.searchTimer);
+  state.searchToken = (state.searchToken || 0) + 1;
+  el('searchLoader').classList.remove('visible');
 }
 
 // État de recherche dans l'URL (sans nouvelle entrée d'historique)

@@ -3817,7 +3817,7 @@ a:active {
 }
 
 @media (max-width: 480px) {
-  .anime-hero { height: calc(56.25vw + var(--nav-h)); min-height: 280px; }
+  .anime-hero { height: calc(56.25vw + var(--nav-h)); min-height: calc(var(--nav-h) + 232px); }
   .anime-title { font-size: clamp(1.3rem, 6vw, 1.8rem); }
   .anime-quick-stats { gap: 10px; }
   .stat-item { min-width: 52px; }
@@ -7209,7 +7209,7 @@ button.npg-cta-annual      { background: linear-gradient(135deg, #f59e0b, var(--
    Recherche, filtres et retour (priorité mobile)
 ═══════════════════════════════════════════════════ */
 .va-back-btn {
-  position: fixed; left: 12px; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); z-index: 700;
+  position: fixed; left: calc(12px + env(safe-area-inset-left, 0px)); top: calc(var(--nav-h) + 8px); z-index: 700;
   min-height: 44px; padding: 10px 18px; border-radius: 24px;
   background: var(--ink3); border: 1px solid var(--b2); color: var(--text);
   font: 600 0.85rem var(--font); box-shadow: 0 6px 20px rgba(0,0,0,0.45);
