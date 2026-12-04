@@ -2,26 +2,19 @@
 // Approbation paiement Pi Network + enregistrement transaction Firestore
 // POST { paymentId, plan?, piUserId?, piUsername? }
 
-import { initializeApp, getApps, cert } from 'firebase-admin/app';
+import { requireService } from './_env.js';
 import { getFirestore, FieldValue }      from 'firebase-admin/firestore';
 
 const PI_API     = 'https://api.minepi.com/v2';
 const PI_API_KEY = process.env.PI_APP_API_KEY;
 
-function initFirebase() {
-  if (getApps().length) return;
-  initializeApp({ credential: cert({
-    projectId:   process.env.FIREBASE_PROJECT_ID,
-    clientEmail: process.env.FIREBASE_CLIENT_EMAIL,
-    privateKey:  process.env.FIREBASE_PRIVATE_KEY?.replace(/\\n/g, '\n'),
-  })});
-}
 
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin',  '*');
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
   if (req.method === 'OPTIONS') return res.status(200).end();
   if (req.method !== 'POST')   return res.status(405).json({ error: 'Method not allowed' });
+  if (!requireService(res, 'payments')) return;
 
   const { paymentId, plan, piUserId, piUsername } = req.body || {};
   if (!paymentId) return res.status(400).json({ error: 'paymentId required' });
@@ -43,7 +36,6 @@ export default async function handler(req, res) {
 
     // 2. Enregistrer la transaction en Firestore (idempotent via set merge)
     try {
-      initFirebase();
       const db = getFirestore();
       await db.collection('transactions').doc(paymentId).set({
         paymentId,

@@ -2,6 +2,7 @@
 <html lang="fr">
 <head>
   <meta charset="UTF-8"/>
+  <script src="js/env.js"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>VoirAnime — Profile</title>
   <link rel="stylesheet" href="style.css"/>
@@ -954,12 +955,9 @@
   <!-- Pi Network SDK (requis pour les paiements d'abonnement) -->
   <script src="https://sdk.minepi.com/pi-sdk.js"></script>
   <script>
-    // Init Pi SDK le plus tôt possible (sandbox: true tant qu'on est en testnet)
+    // Init Pi SDK le plus tôt possible (réglages dans js/env.js)
     try {
-      if (typeof Pi !== 'undefined') {
-        Pi.init({ version: '2.0', sandbox: true });
-        window._piReady = true;
-      }
+      if (window.VA_ENV.initPi()) window._piReady = true;
     } catch(e) { console.warn('[pi-sdk] init failed:', e); }
   </script>
   <script src="js/i18n.js"></script>
@@ -1543,7 +1541,7 @@
       try { return JSON.parse(localStorage.getItem('pi_user')); } catch { return null; }
     })();
     if (piUser?.uid) {
-      fetch('/api/favorites', {
+      window.VA_ENV.fetch('/api/favorites', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'setAvatar', piUserId: piUser.uid, avatarId }),
@@ -1814,7 +1812,7 @@
   }
 
   function _fetchSocialProof() {
-    fetch('/api/premium?action=count')
+    window.VA_ENV.fetch('/api/premium?action=count')
       .then(function(r) { return r.ok ? r.json() : null; })
       .then(function(data) {
         if (!data) return;
@@ -1836,7 +1834,7 @@
     })();
     if (!piUser || !piUser.uid) { showToast('Connexion Pi requise'); return; }
     if (!confirm("Annuler l'abonnement ?\nTu gardes l'accès jusqu'à la date d'expiration.")) return;
-    fetch('/api/premium', {
+    window.VA_ENV.fetch('/api/premium', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action: 'cancel', piUserId: piUser.uid }),
@@ -1867,9 +1865,8 @@
     if (window._piReady) return true;
     if (typeof window.Pi === 'undefined') return false;
     try {
-      window.Pi.init({ version: '2.0', sandbox: true });
-      window._piReady = true;
-      return true;
+      window._piReady = window.VA_ENV.initPi();
+      return window._piReady;
     } catch(e) {
       console.warn('[pi] init retry failed:', e);
       return false;
@@ -1903,6 +1900,7 @@
   function _launchSubscription(plan) {
     var planDef = PREM_PLANS[plan];
     if (!planDef) return;
+    if (!window.VA_ENV.payments.subscriptions) { _showPiError("⚠️ Les abonnements sont temporairement indisponibles."); return; }
     if (_subPaying) return; // anti double-clic
 
     if (!_ensurePiReady()) {
@@ -1926,7 +1924,7 @@
     // 1. Authentification + gestion des paiements incomplets
     window.Pi.authenticate(['payments', 'username'], function onIncomplete(payment) {
       if (!payment || !payment.identifier) return;
-      fetch('/api/pi-complete', {
+      window.VA_ENV.fetch('/api/pi-complete', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -1958,7 +1956,7 @@
 
       var callbacks = {
         onReadyForServerApproval: function(paymentId) {
-          fetch('/api/pi-approve', {
+          window.VA_ENV.fetch('/api/pi-approve', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -1970,7 +1968,7 @@
           }).catch(function() {});
         },
         onReadyForServerCompletion: function(paymentId, txid) {
-          fetch('/api/pi-complete', {
+          window.VA_ENV.fetch('/api/pi-complete', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -2071,7 +2069,7 @@
 
     // 🏁 Progression globale : fetch vrai total depuis Jikan
     try {
-      const r = await fetch('/api/jikan?path=' + encodeURIComponent('/anime?limit=1&page=1'));
+      const r = await window.VA_ENV.fetch('/api/jikan?path=' + encodeURIComponent('/anime?limit=1&page=1'));
       const d = await r.json();
       const CATALOGUE_TOTAL = d.data?.pagination?.items?.total || d.pagination?.items?.total || 24000;
       const pct = +(completed.length / CATALOGUE_TOTAL * 100).toFixed(2);
@@ -2509,7 +2507,7 @@
 
     async function fetchOne(id) {
       try {
-        var res = await fetch('/api/jikan?path=' + encodeURIComponent('/anime/' + id));
+        var res = await window.VA_ENV.fetch('/api/jikan?path=' + encodeURIComponent('/anime/' + id));
         if (myToken !== _sortiesFetchToken) return null;
         if (!res.ok) return null;
         var data = await res.json();
@@ -2575,7 +2573,7 @@
     grid.innerHTML = '<div class="upcoming-loader"><div class="sk-spin"></div>Chargement de la saison actuelle…</div>';
 
     try {
-      var res = await fetch('/api/jikan?path=' + encodeURIComponent('/seasons/now'));
+      var res = await window.VA_ENV.fetch('/api/jikan?path=' + encodeURIComponent('/seasons/now'));
       if (myToken !== _sortiesFetchToken) return;
       if (!res.ok) throw new Error('Status ' + res.status);
       var data = await res.json();
@@ -2865,7 +2863,7 @@ document.addEventListener('DOMContentLoaded', function(){
       </div>
     </div>
 
-    <form id="contactForm" class="contact-form" action="https://voir-anime.vercel.app/api/admin" method="POST">
+    <form id="contactForm" class="contact-form" action="/api/admin" method="POST">
       <input type="hidden" name="action"       value="contact"/>
       <input type="hidden" id="cmPiUid"        name="piUserId"   value=""/>
       <input type="hidden" id="cmPiUsername"   name="piUsername" value=""/>

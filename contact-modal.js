@@ -129,7 +129,7 @@
     var payload = {};
     fd.forEach(function(v, k) { if (v !== '') payload[k] = v; });
 
-    fetch(form.action, {
+    window.VA_ENV.fetch('/api/admin', {
       method:  'POST',
       body:    JSON.stringify(payload),
       headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' }

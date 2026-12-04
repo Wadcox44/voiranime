@@ -2,6 +2,7 @@
 <html lang="fr">
 <head>
   <meta charset="UTF-8"/>
+  <script src="js/env.js"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>Nous contacter — VoirAnime</title>
   <link rel="stylesheet" href="style.css"/>
@@ -624,7 +625,7 @@ body {
         </div>
       </div>
 
-      <form class="contact-form" id="cForm" action="https://voir-anime.vercel.app/api/admin" method="POST">
+      <form class="contact-form" id="cForm" action="/api/admin" method="POST">
         <input type="hidden" name="action"      value="contact"/>
         <input type="hidden" id="cPiUid"        name="piUserId"   value=""/>
         <input type="hidden" id="cPiUsername"   name="piUsername" value=""/>
@@ -805,7 +806,7 @@ document.addEventListener('DOMContentLoaded', function() {
     var payload = {};
     fd.forEach(function(v, k) { if (v !== '') payload[k] = v; });
 
-    fetch(form.action, {
+    window.VA_ENV.fetch('/api/admin', {
       method:  'POST',
       body:    JSON.stringify(payload),
       headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' }

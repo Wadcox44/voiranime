@@ -97,7 +97,7 @@ async function toggleFav(id, title, img) {
     saveFavs(favs);
     showToast(t('anime.fav_removed', title));
     if (piUser?.uid) {
-      fetch('/api/favorites', {
+      window.VA_ENV.fetch('/api/favorites', {
         method:  'POST',
         headers: { 'Content-Type': 'application/json' },
         body:    JSON.stringify({ action: 'remove', piUserId: piUser.uid, animeId: id }),
@@ -109,7 +109,7 @@ async function toggleFav(id, title, img) {
   // ── Ajout : vérification serveur si connecté ─────────────────────────────
   if (piUser?.uid) {
     try {
-      const res  = await fetch('/api/favorites', {
+      const res  = await window.VA_ENV.fetch('/api/favorites', {
         method:  'POST',
         headers: { 'Content-Type': 'application/json' },
         body:    JSON.stringify({ action: 'add', piUserId: piUser.uid, animeId: id, title, img }),
@@ -325,7 +325,7 @@ async function findYouTubeId(title) {
   try {
     const controller = new AbortController();
     const timeout    = setTimeout(() => controller.abort(), 8000); // timeout 8s
-    const res  = await fetch(`/api/youtube?title=${encodeURIComponent(title)}`, {
+    const res  = await window.VA_ENV.fetch(`/api/youtube?title=${encodeURIComponent(title)}`, {
       signal: controller.signal
     });
     clearTimeout(timeout);

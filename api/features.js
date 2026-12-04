@@ -22,18 +22,10 @@
 //
 // Pour ajouter une feature : l'ajouter dans FEATURE_DEFINITIONS ci-dessous
 
-import { initializeApp, getApps, cert } from 'firebase-admin/app';
+import { requireService } from './_env.js';
 import { getFirestore }                  from 'firebase-admin/firestore';
 import { checkRateLimit }                from './_rateLimit.js';
 
-function initFirebase() {
-  if (getApps().length) return;
-  initializeApp({ credential: cert({
-    projectId:   process.env.FIREBASE_PROJECT_ID,
-    clientEmail: process.env.FIREBASE_CLIENT_EMAIL,
-    privateKey:  process.env.FIREBASE_PRIVATE_KEY?.replace(/\\n/g, '\n'),
-  })});
-}
 
 // ── Définition des features ───────────────────────────────────────────────────
 // premiumOnly: true  → réservé aux abonnés Premium
@@ -117,6 +109,8 @@ export default async function handler(req, res) {
   if (req.method === 'OPTIONS') return res.status(200).end();
   if (req.method !== 'GET')    return res.status(405).json({ error: 'Method not allowed' });
 
+  if (!requireService(res, 'data')) return;
+
   // Rate limiting : 60 requêtes/minute par IP
   const limited = await checkRateLimit(req, 'features', 60, 60);
   if (limited) return res.status(429).json({ error: 'Too many requests', retryAfter: 60 });
@@ -128,7 +122,6 @@ export default async function handler(req, res) {
     let userFlags = {}; // flags individuels éventuels
 
     if (piUserId) {
-      initFirebase();
       const db  = getFirestore();
       const doc = await db.collection('users').doc(piUserId).get();
 

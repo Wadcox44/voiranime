@@ -13,7 +13,6 @@
 (function() {
   'use strict';
 
-  const BASE_URL    = 'https://voir-anime.vercel.app';
   const CACHE_KEY   = 'VoirAnime_premiumStatus';
   const CACHE_TTL   = 5 * 60 * 1000; // 5 min
 
@@ -164,7 +163,7 @@
   };
 
   function _fetchStatus(piUserId, background) {
-    fetch(BASE_URL + '/api/premium?piUserId=' + encodeURIComponent(piUserId))
+    window.VA_ENV.fetch('/api/premium?piUserId=' + encodeURIComponent(piUserId))
       .then(function(r) { return r.json(); })
       .then(function(data) {
         var wasReady   = _ready;

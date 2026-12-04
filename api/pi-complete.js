@@ -2,23 +2,13 @@
 // Completion paiement Pi + activation Premium avec retry 3x + idempotency
 // POST { paymentId, txid, plan?, piUserId?, piUsername? }
 
-import { initializeApp, getApps, cert } from 'firebase-admin/app';
+import { requireService, appOrigin }   from './_env.js';
 import { getFirestore, FieldValue }      from 'firebase-admin/firestore';
 import { sendAlert }                     from './admin.js';
 
 const PI_API     = 'https://api.minepi.com/v2';
 const PI_API_KEY = process.env.PI_APP_API_KEY;
-const BASE_URL   = 'https://voir-anime.vercel.app';
 
-// ── Firebase init ────────────────────────────────────────────────────────────
-function initFirebase() {
-  if (getApps().length) return;
-  initializeApp({ credential: cert({
-    projectId:   process.env.FIREBASE_PROJECT_ID,
-    clientEmail: process.env.FIREBASE_CLIENT_EMAIL,
-    privateKey:  process.env.FIREBASE_PRIVATE_KEY?.replace(/\\n/g, '\n'),
-  })});
-}
 
 // ── Step 1 : completion Pi Network ──────────────────────────────────────────
 async function completeWithPi(paymentId, txid) {
@@ -47,7 +37,7 @@ async function activatePremiumWithRetry(piUserId, plan, paymentId, txid, piUsern
 
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
     try {
-      const res = await fetch(`${BASE_URL}/api/premium`, {
+      const res = await fetch(`${appOrigin()}/api/premium`, {
         method:  'POST',
         headers: { 'Content-Type': 'application/json' },
         body:    JSON.stringify({ action: 'activate', piUserId, plan, paymentId, txid, piUsername }),
@@ -78,7 +68,6 @@ async function activatePremiumWithRetry(piUserId, plan, paymentId, txid, piUsern
 // ── Helpers Firestore ────────────────────────────────────────────────────────
 async function updateTransaction(paymentId, fields) {
   try {
-    initFirebase();
     const db = getFirestore();
     await db.collection('transactions').doc(paymentId).set(fields, { merge: true });
   } catch (e) {
@@ -89,7 +78,6 @@ async function updateTransaction(paymentId, fields) {
 // ── Idempotency : vérifier si déjà activé ────────────────────────────────────
 async function isAlreadyActivated(paymentId) {
   try {
-    initFirebase();
     const db  = getFirestore();
     const doc = await db.collection('transactions').doc(paymentId).get();
     if (!doc.exists) return false;
@@ -106,6 +94,7 @@ export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
   if (req.method === 'OPTIONS') return res.status(200).end();
   if (req.method !== 'POST')   return res.status(405).json({ error: 'Method not allowed' });
+  if (!requireService(res, 'payments')) return;
 
   const {
     paymentId: bodyPaymentId,

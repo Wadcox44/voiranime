@@ -2,6 +2,7 @@
 <html lang="fr">
 <head>
   <meta charset="UTF-8"/>
+  <script src="js/env.js"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>VoirAnime — Soutenir</title>
   <link rel="stylesheet" href="style.css"/>
@@ -278,7 +279,6 @@
 </footer>
 
 <script>
-const BASE_URL = 'https://voir-anime.vercel.app';
 let selectedAmount = 2, piReady = false, paying = false;
 
 window.addEventListener('load', function() {
@@ -301,14 +301,15 @@ window.addEventListener('load', function() {
     }
   };
   if (typeof window.Pi !== 'undefined') {
-    try { Pi.init({ version: '2.0', sandbox: true }); piReady = true; } catch(e) {}
+    try { piReady = window.VA_ENV.initPi(); } catch(e) {}
   }
 });
 
 function initiatePiPayment() {
+  if (!window.VA_ENV.payments.donations) { log('⚠️ Les dons sont temporairement indisponibles.', 'warn'); return; }
   if (paying) return;
   if (typeof window.Pi !== 'undefined' && !piReady) {
-    try { Pi.init({ version: '2.0', sandbox: true }); piReady = true; } catch(e) {}
+    try { piReady = window.VA_ENV.initPi(); } catch(e) {}
   }
   if (!piReady) { log('⚠️ Ouvre VoirAnime dans Pi Browser pour payer en Pi.', 'warn'); return; }
   if (!selectedAmount || selectedAmount <= 0) { log('⚠️ Choisis un montant.', 'warn'); return; }
@@ -319,7 +320,7 @@ function initiatePiPayment() {
 
   Pi.authenticate(['payments', 'username'], function(p) {
     if (!p || !p.identifier) return;
-    fetch(BASE_URL + '/api/pi-complete', { method:'POST', headers:{'Content-Type':'application/json'},
+    window.VA_ENV.fetch('/api/pi-complete', { method:'POST', headers:{'Content-Type':'application/json'},
       body: JSON.stringify({ paymentId: p.identifier, txid: p.transaction && p.transaction.txid })
     }).catch(function(){});
   })
@@ -331,14 +332,14 @@ function initiatePiPayment() {
       {
         onReadyForServerApproval: function(pid) {
           log('⏳ Approbation serveur…', 'info');
-          fetch(BASE_URL + '/api/pi-approve', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ paymentId: pid }) })
+          window.VA_ENV.fetch('/api/pi-approve', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ paymentId: pid }) })
             .then(function(r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
             .then(function() { log('✅ Approuvé — signe dans ton wallet Pi', 'success'); })
             .catch(function(e) { log('⚠️ ' + e.message, 'warn'); });
         },
         onReadyForServerCompletion: function(pid, txid) {
           log('⏳ Finalisation…', 'info');
-          fetch(BASE_URL + '/api/pi-complete', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ paymentId: pid, txid: txid }) })
+          window.VA_ENV.fetch('/api/pi-complete', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ paymentId: pid, txid: txid }) })
             .then(function(r) { return r.json(); })
             .then(function() { done(); })
             .catch(function() { done(); });

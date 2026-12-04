@@ -2,6 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="UTF-8"/>
+  <script src="js/env.js"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
 <title>VoirAnime — Admin</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"/>
@@ -976,7 +977,6 @@ tr:hover td { background: rgba(255,255,255,0.02); }
    - UX : drawer user, confirm modal, toasts, responsive
 ═══════════════════════════════════════════════════════════════════ */
 
-const BASE = 'https://voir-anime.vercel.app';
 let SECRET = '';
 let currentRange = '7d';
 let statsCache   = null;
@@ -1070,11 +1070,11 @@ async function api(endpoint, body, method = 'POST', qs = '') {
       const sep = qs.includes('?') ? '&' : '?';
       const fullQs = qs + sep + 'secret=' + encodeURIComponent(SECRET);
       opts = { method: 'GET', headers };
-      const r = await fetch(`${BASE}/api/${endpoint}${fullQs}`, opts);
+      const r = await window.VA_ENV.fetch(`/api/${endpoint}${fullQs}`, opts);
       return r.json();
     } else {
       opts = { method: 'POST', headers, body: JSON.stringify({ secret: SECRET, ...(body || {}) }) };
-      const r = await fetch(`${BASE}/api/${endpoint}${qs}`, opts);
+      const r = await window.VA_ENV.fetch(`/api/${endpoint}${qs}`, opts);
       return r.json();
     }
   } catch(e) { return { error: e.message }; }

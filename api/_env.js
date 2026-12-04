@@ -1,0 +1,74 @@
+// api/_env.js — configuration d'environnement (serveur). Préfixe "_" : pas une fonction Vercel.
+// Refus par défaut : tout service dont la configuration est absente ou invalide
+// est bloqué avant tout appel externe ou accès aux données.
+
+import { initializeApp, getApps, cert } from 'firebase-admin/app';
+
+const PRODUCTION_ORIGIN = 'https://voir-anime.vercel.app';
+const PROJECTS = { production: 'voir-anime', development: 'voiranime-dev' };
+
+// Paiements : désactivés en dur tant qu'ils ne sont pas sécurisés.
+// Aucune variable d'environnement ne permet de les activer.
+export const PAYMENTS = Object.freeze({ subscriptions: false, donations: false });
+
+// Services autorisés par environnement, avec les variables qu'ils exigent
+const SERVICES = {
+  data:          { envs: ['production', 'development'], vars: [] },
+  premium:       { envs: ['production'], vars: [] },
+  payments:      { envs: ['production'], vars: ['PI_APP_API_KEY'] },
+  admin:         { envs: ['production'], vars: ['ADMIN_SECRET'] },
+  contact:       { envs: ['production'], vars: [] },
+  notifications: { envs: ['production'], vars: ['CRON_SECRET'] },
+  email:         { envs: ['production'], vars: ['RESEND_API_KEY'] },
+};
+
+export function envName() {
+  const { VERCEL_ENV, VERCEL_GIT_COMMIT_REF } = process.env;
+  if (VERCEL_ENV === 'production' && VERCEL_GIT_COMMIT_REF === 'main') return 'production';
+  if (VERCEL_ENV === 'preview' && VERCEL_GIT_COMMIT_REF === 'dev') return 'development';
+  return null;
+}
+
+// Origine de l'application courante, ou null (jamais de repli vers la production)
+export function appOrigin() {
+  const env = envName();
+  if (env === 'production') return PRODUCTION_ORIGIN;
+  if (env === 'development' && process.env.VERCEL_BRANCH_URL) {
+    return `https://${process.env.VERCEL_BRANCH_URL}`;
+  }
+  return null;
+}
+
+function firebaseCredentials() {
+  const expected = PROJECTS[envName()];
+  const { FIREBASE_PROJECT_ID: projectId, FIREBASE_CLIENT_EMAIL: clientEmail,
+          FIREBASE_PRIVATE_KEY: key } = process.env;
+  if (!expected || projectId !== expected || !key) return null;
+  if (!clientEmail?.endsWith(`@${expected}.iam.gserviceaccount.com`)) return null;
+  return { projectId, clientEmail, privateKey: key.replace(/\\n/g, '\n') };
+}
+
+export function serviceAllowed(service) {
+  const rule = SERVICES[service];
+  // pi-approve / pi-complete traitent les deux types sans les vérifier : les deux flags sont requis
+  if (service === 'payments' && !(PAYMENTS.subscriptions && PAYMENTS.donations)) return false;
+  return !!rule
+    && rule.envs.includes(envName())
+    && rule.vars.every((v) => !!process.env[v])
+    && firebaseCredentials() !== null;
+}
+
+// À appeler en tête de handler : initialise Firebase ou répond 503
+export function requireService(res, service) {
+  if (serviceAllowed(service)) {
+    try {
+      if (!getApps().length) initializeApp({ credential: cert(firebaseCredentials()) });
+      return true;
+    } catch {
+      console.error('[env] Initialisation Firebase impossible');
+    }
+  }
+  res.setHeader('Cache-Control', 'no-store');
+  res.status(503).json({ error: 'SERVICE_DISABLED', service });
+  return false;
+}

@@ -2,6 +2,7 @@
 <html lang="fr">
 <head>
   <meta charset="UTF-8"/>
+  <script src="js/env.js"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>VoirAnime Premium</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -425,7 +426,7 @@
 var _piReady = false;
 (function() {
   if (typeof window.Pi === 'undefined') return;
-  try { window.Pi.init({ version: '2.0', sandbox: true }); _piReady = true; } catch(e) {}
+  try { _piReady = window.VA_ENV.initPi(); } catch(e) {}
 })();
 
 /* ── Sélecteur mensuel / annuel ── */
@@ -472,6 +473,7 @@ function launchPremium(planKey) {
   }
   var planDef = PLANS[planKey];
   if (!planDef) return;
+  if (!window.VA_ENV.payments.subscriptions) { alert("Les abonnements sont temporairement indisponibles."); return; }
 
   var statusId = planKey.startsWith('founders') ? 'pi-status-founders' : 'pi-status-standard';
   var statusEl = document.getElementById(statusId);
@@ -490,7 +492,7 @@ function launchPremium(planKey) {
   /* Vérifier Pi Browser */
   if (!_piReady || typeof window.Pi === 'undefined') {
     if (typeof window.Pi !== 'undefined') {
-      try { window.Pi.init({ version: '2.0', sandbox: true }); _piReady = true; } catch(e) {}
+      try { _piReady = window.VA_ENV.initPi(); } catch(e) {}
     }
     if (!_piReady) {
       showStatus("⚠️ Ouvre VoirAnime dans Pi Browser pour t'abonner.", 'warn');
@@ -506,7 +508,7 @@ function launchPremium(planKey) {
   /* Paiement incomplet en attente */
   window.Pi.authenticate(['payments', 'username'], function onIncomplete(payment) {
     if (!payment || !payment.identifier) return;
-    fetch('https://voir-anime.vercel.app/api/pi-complete', {
+    window.VA_ENV.fetch('/api/pi-complete', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         paymentId: payment.identifier,
@@ -529,13 +531,13 @@ function launchPremium(planKey) {
       },
       {
         onReadyForServerApproval: function(paymentId) {
-          fetch('https://voir-anime.vercel.app/api/pi-approve', {
+          window.VA_ENV.fetch('/api/pi-approve', {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ paymentId: paymentId, plan: planDef.plan }),
           }).catch(function() {});
         },
         onReadyForServerCompletion: function(paymentId, txid) {
-          fetch('https://voir-anime.vercel.app/api/pi-complete', {
+          window.VA_ENV.fetch('/api/pi-complete', {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
               paymentId: paymentId, txid: txid,
@@ -585,7 +587,7 @@ function toggleDetails() {
     el.style.display = 'flex';
   }
 
-  fetch('/api/premium-count')
+  window.VA_ENV.fetch('/api/premium-count')
     .then(function(r) { return r.json(); })
     .then(function(d) { show(d.count || 0); })
     .catch(function() { show(DEMO_COUNT); });
@@ -652,7 +654,7 @@ async function confirmCancel() {
     var body = { action: 'cancel', piUserId: piUserId, reason: reason };
     if (reason === 'other_service' && otherSvc) body.otherService = otherSvc;
 
-    var res  = await fetch('https://voir-anime.vercel.app/api/premium', {
+    var res  = await window.VA_ENV.fetch('/api/premium', {
       method:  'POST',
       headers: { 'Content-Type': 'application/json' },
       body:    JSON.stringify(body),

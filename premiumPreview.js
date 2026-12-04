@@ -19,13 +19,16 @@
 (function () {
   'use strict';
 
+  // Hors production validée : aucun mode admin/preview, aucun privilège simulé
+  if (!window.VA_ENV?.isProduction) return;
+
   const STORAGE_KEY  = 'VA_PREVIEW_PREMIUM';
   const ADMIN_KEY    = 'VA_ADMIN_MODE';        // localStorage flag ou username match
   const ADMIN_USERS  = ['WadCox44', 'wadcox']; // piUsernames admins autorisés
 
   /* ── Magic link URL : ?va_admin=on / off ──────────────────────
-     Activation    : https://voir-anime.vercel.app/?va_admin=on
-     Désactivation : https://voir-anime.vercel.app/?va_admin=off
+     Activation    : <origine de production>/?va_admin=on
+     Désactivation : <origine de production>/?va_admin=off
 
      Sécurité (option B) :
      ?va_admin=on ne fonctionne QUE si le piUsername connecté

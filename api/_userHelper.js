@@ -21,6 +21,7 @@
 //   'none'    → jamais eu d'abonnement
 
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
+import { appOrigin } from './_env.js';
 
 // Pas d'initializeApp ici — chaque fichier appelant l'initialise déjà
 
@@ -154,7 +155,7 @@ export async function registerUser(piUserId, piUsername = '') {
         message: subscriptionStatus === 'expired'
           ? `Your Premium subscription has expired. ${featureMsg}`
           : featureMsg,
-        upgradeUrl: 'https://voir-anime.vercel.app/soutenir',
+        upgradeUrl: `${appOrigin() || ''}/soutenir`,
       },
     };
   }

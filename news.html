@@ -2,6 +2,7 @@
 <html lang="fr">
 <head>
   <meta charset="UTF-8"/>
+  <script src="js/env.js"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>VoirAnime — News Anime</title>
   <link rel="stylesheet" href="style.css"/>
@@ -1073,9 +1074,9 @@
     if (loadMore) loadMore.style.display = 'none';
 
     var rssUrl   = RSS_FEEDS[source] || RSS_FEEDS['all'];
-    var endpoint = 'https://voir-anime.vercel.app/api/rss-proxy?url=' + encodeURIComponent(rssUrl) + '&count=50';
+    var endpoint = '/api/rss-proxy?url=' + encodeURIComponent(rssUrl) + '&count=50';
 
-    fetch(endpoint)
+    window.VA_ENV.fetch(endpoint)
       .then(function(r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
       .then(function(data) {
         if (!data || data.status !== 'ok') throw new Error('RSS error');
@@ -1324,7 +1325,8 @@
     var PLANS = { monthly: { amount: 1.99, label: 'Premium Mensuel' }, annual: { amount: 19.99, label: 'Premium Annuel' } };
     var planDef = PLANS[plan];
     if (!planDef) return;
-    if (typeof Pi === 'undefined') { alert("Ouvre VoirAnime dans le Pi Browser pour t'abonner."); return; }
+    if (!window.VA_ENV.payments.subscriptions) { alert("Les abonnements sont temporairement indisponibles."); return; }
+    if (typeof Pi === 'undefined' || !window.VA_ENV.pi.enabled) { alert("Ouvre VoirAnime dans le Pi Browser pour t'abonner."); return; }
     var piUser = null;
     try { piUser = JSON.parse(localStorage.getItem('pi_user')); } catch(_) {}
     Pi.authenticate(['payments', 'username'], function() {})
@@ -1333,10 +1335,10 @@
           { amount: planDef.amount, memo: 'VoirAnime ' + planDef.label, metadata: { app: 'voiranime', type: 'subscription', plan: plan } },
           {
             onReadyForServerApproval: function(paymentId) {
-              fetch('https://voir-anime.vercel.app/api/pi-approve', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ paymentId, plan }) }).catch(function(){});
+              window.VA_ENV.fetch('/api/pi-approve', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ paymentId, plan }) }).catch(function(){});
             },
             onReadyForServerCompletion: function(paymentId, txid) {
-              fetch('https://voir-anime.vercel.app/api/pi-complete', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ paymentId, txid, piUserId: piUser && piUser.uid, plan, piUsername: auth.user && auth.user.username }) })
+              window.VA_ENV.fetch('/api/pi-complete', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ paymentId, txid, piUserId: piUser && piUser.uid, plan, piUsername: auth.user && auth.user.username }) })
                 .then(function(r) { return r.json(); })
                 .then(function(data) {
                   if (data.premium && data.premium.isPremium) {

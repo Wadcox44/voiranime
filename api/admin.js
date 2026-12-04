@@ -16,7 +16,7 @@
 //   test_premium      → simuler Premium (mode test, daysLeft fictif)
 //   admin_reset       → reset compte admin test
 
-import { initializeApp, getApps, cert } from 'firebase-admin/app';
+import { requireService, serviceAllowed, appOrigin, PAYMENTS } from './_env.js';
 import { getFirestore, FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { checkRateLimit } from './_rateLimit.js';
 
@@ -47,7 +47,7 @@ function buildEmail(type, data) {
           <tr><td style="padding:8px;color:#64748b">Date</td><td style="padding:8px">${now}</td></tr>
         </table>
         <p style="margin-top:16px">
-          <a href="https://voir-anime.vercel.app/va-ctrl-9x#va-9xKm2pR" 
+          <a href="${appOrigin()}/va-ctrl-9x#va-9xKm2pR" 
              style="background:#7c4dff;color:#fff;padding:10px 20px;border-radius:8px;text-decoration:none;font-weight:600">
             Réparer dans l'admin
           </a>
@@ -98,7 +98,7 @@ function buildEmail(type, data) {
         <h2 style="color:#ef4444">🚨 Pic d'inscriptions inhabituel</h2>
         <p>${data.newUsers || '?'} nouveaux inscrits en ${data.period || '1h'} — activité suspecte possible.</p>
         <p style="margin-top:16px">
-          <a href="https://voir-anime.vercel.app/va-ctrl-9x#va-9xKm2pR"
+          <a href="${appOrigin()}/va-ctrl-9x#va-9xKm2pR"
              style="background:#7c4dff;color:#fff;padding:10px 20px;border-radius:8px;text-decoration:none;font-weight:600">
             Vérifier dans l'admin
           </a>
@@ -112,7 +112,7 @@ function buildEmail(type, data) {
         <h2 style="color:#f59e0b">🔧 Paiements en attente de réparation</h2>
         <p>${data.count || '?'} paiement(s) sont dans l'état <strong>paid_not_activated</strong>.</p>
         <p style="margin-top:16px">
-          <a href="https://voir-anime.vercel.app/va-ctrl-9x#va-9xKm2pR"
+          <a href="${appOrigin()}/va-ctrl-9x#va-9xKm2pR"
              style="background:#7c4dff;color:#fff;padding:10px 20px;border-radius:8px;text-decoration:none;font-weight:600">
             Réparer dans l'admin
           </a>
@@ -127,6 +127,7 @@ function buildEmail(type, data) {
 
 // ── Envoi via Resend ──────────────────────────────────────────────────────────
 export async function sendAlert(type, data = {}) {
+  if (!serviceAllowed('email')) return false;
   if (!RESEND_API_KEY) {
     console.warn('[alerts] RESEND_API_KEY manquant — email non envoyé');
     return false;
@@ -177,16 +178,6 @@ export async function sendAlert(type, data = {}) {
 }
 
 const ADMIN_SECRET = process.env.ADMIN_SECRET;
-const BASE_URL     = 'https://voir-anime.vercel.app';
-
-function initFirebase() {
-  if (getApps().length) return;
-  initializeApp({ credential: cert({
-    projectId:   process.env.FIREBASE_PROJECT_ID,
-    clientEmail: process.env.FIREBASE_CLIENT_EMAIL,
-    privateKey:  process.env.FIREBASE_PRIVATE_KEY?.replace(/\\n/g, '\n'),
-  })});
-}
 
 // ── Logger actions critiques ──────────────────────────────────────────────────
 async function logAction(db, action, params, result) {
@@ -566,7 +557,6 @@ async function actionContact(req, res) {
 
   // ── Log dans Firestore (optionnel, pour historique) ────────────────────
   try {
-    initFirebase();
     const db = getFirestore();
     await db.collection('contacts').add({
       subject, priority, piUserId: piUserId || null,
@@ -587,6 +577,10 @@ export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Methods', 'POST, GET, OPTIONS');
   if (req.method === 'OPTIONS') return res.status(200).end();
 
+  // Aucun accès aux données ni appel externe sans configuration valide
+  const service = req.method === 'POST' && req.body?.action === 'contact' ? 'contact' : 'admin';
+  if (!requireService(res, service)) return;
+
   // ── Handler GET — appelé par la page admin pour login + stats ──────────
   if (req.method === 'GET') {
     const { secret, action, range = '7d' } = req.query || {};
@@ -594,7 +588,6 @@ export default async function handler(req, res) {
       return res.status(401).json({ error: 'Unauthorized' });
 
     try {
-      initFirebase();
       const db = getFirestore();
 
       if (action === 'stats') {
@@ -625,7 +618,6 @@ export default async function handler(req, res) {
   if (!action) return res.status(400).json({ error: 'action required' });
 
   try {
-    initFirebase();
     const db = getFirestore();
     let result;
 
@@ -726,10 +718,11 @@ export default async function handler(req, res) {
     }
 
     else if (action === 'payment_repair') {
+      if (!PAYMENTS.subscriptions) return res.status(503).json({ error: 'SERVICE_DISABLED', service: 'subscriptions' });
       const { paymentId } = params;
       if (!paymentId) return res.status(400).json({ error: 'paymentId required' });
       // Déléguer à pi-repair
-      const r = await fetch(`${BASE_URL}/api/pi-repair`, {
+      const r = await fetch(`${appOrigin()}/api/pi-repair`, {
         method:  'POST',
         headers: { 'Content-Type': 'application/json' },
         body:    JSON.stringify({ secret: ADMIN_SECRET }),

@@ -7,22 +7,13 @@
 // cancel   : { piUserId, reason, otherService? }           → désactive à expiration + raison
 // register : { piUserId, piUsername }                      → crée doc free si nouveau visiteur
 
-import { initializeApp, getApps, cert } from 'firebase-admin/app';
+import { requireService, PAYMENTS } from './_env.js';
 import { getFirestore, Timestamp, FieldValue } from 'firebase-admin/firestore';
 import { getUser, requirePremium, registerUser } from './_userHelper.js';
 import { checkRateLimit }                   from './_rateLimit.js';
 
-if (!getApps().length) {
-  initializeApp({
-    credential: cert({
-      projectId:   process.env.FIREBASE_PROJECT_ID,
-      clientEmail: process.env.FIREBASE_CLIENT_EMAIL,
-      privateKey:  process.env.FIREBASE_PRIVATE_KEY?.replace(/\\n/g, '\n'),
-    }),
-  });
-}
 
-const db = getFirestore();
+let db; // initialisé après validation de l'environnement
 
 /* ── Plans disponibles ─────────────────────────────────────────────────────
    Pour ajouter un plan : ajouter une entrée ici — le reste s'adapte auto
@@ -185,6 +176,8 @@ export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'POST, GET, OPTIONS');
   if (req.method === 'OPTIONS') return res.status(200).end();
+  if (!requireService(res, 'premium')) return;
+  db = getFirestore();
 
   // GET rapide pour status (utilisé par le client au chargement)
   if (req.method === 'GET') {
@@ -206,7 +199,8 @@ export default async function handler(req, res) {
 
   try {
     let status, body;
-    if      (action === 'activate') [status, body] = await actionActivate(piUserId, params);
+    if      (action === 'activate' && !PAYMENTS.subscriptions) return res.status(503).json({ error: 'SERVICE_DISABLED', service: 'subscriptions' });
+    else if (action === 'activate') [status, body] = await actionActivate(piUserId, params);
     else if (action === 'status')   [status, body] = await actionStatus(piUserId);
     else if (action === 'cancel')   [status, body] = await actionCancel(piUserId, params);
     else if (action === 'register') [status, body] = await actionRegister(piUserId, params);

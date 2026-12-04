@@ -8,7 +8,7 @@
 // generate (POST) : sécurisé par x-cron-secret (cron Vercel 9h UTC)
 // expire   (POST) : sécurisé par x-cron-secret — expire abonnements dépassés
 
-import { initializeApp, getApps, cert } from 'firebase-admin/app';
+import { requireService } from './_env.js';
 import { getFirestore, Timestamp }       from 'firebase-admin/firestore';
 import { getUser }                       from './_userHelper.js';
 import { sendAlert }                     from './alerts.js';
@@ -17,17 +17,8 @@ import { FieldValue }                     from 'firebase-admin/firestore';
 
 const PRICES = { monthly: 2.49, annual: 24.99, don: 0 };
 
-if (!getApps().length) {
-  initializeApp({
-    credential: cert({
-      projectId:   process.env.FIREBASE_PROJECT_ID,
-      clientEmail: process.env.FIREBASE_CLIENT_EMAIL,
-      privateKey:  process.env.FIREBASE_PRIVATE_KEY?.replace(/\\n/g, '\n'),
-    }),
-  });
-}
 
-const db          = getFirestore();
+let db; // initialisé après validation de l'environnement
 const JIKAN       = 'https://api.jikan.moe/v4';
 const CRON_SECRET = process.env.CRON_SECRET;
 
@@ -358,6 +349,8 @@ export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin',  '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
   if (req.method === 'OPTIONS') return res.status(200).end();
+  if (!requireService(res, 'notifications')) return;
+  db = getFirestore();
 
   try {
     let status, body;

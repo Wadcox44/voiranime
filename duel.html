@@ -2,6 +2,7 @@
 <html lang="fr">
 <head>
   <meta charset="UTF-8"/>
+  <script src="js/env.js"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>VoirAnime — Duels</title>
   <link rel="stylesheet" href="style.css"/>
@@ -219,38 +220,9 @@ import { trackView, voteDuel, getDuelData, getTopAnime } from './firebase.js';
 
 const API = 'https://api.jikan.moe/v4';
 
-/* ── getTopDuelWinners : init Firestore indépendante ── */
-async function getTopDuelWinners(n = 10) {
-  try {
-    const { initializeApp, getApps } = await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js');
-    const { getFirestore, collection, query, limit, getDocs } = await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js');
-    const cfg = {
-      apiKey: "AIzaSyALvccfFRQkjkoTzoQdDcpASg-3UjoYFi8",
-      authDomain: "voir-anime.firebaseapp.com",
-      projectId: "voir-anime",
-    };
-    const app  = getApps().length ? getApps()[0] : initializeApp(cfg);
-    const db2  = getFirestore(app);
-    const snap = await getDocs(query(collection(db2, 'stats', 'duels', 'battles'), limit(200)));
-    const wins = {};
-    snap.forEach(d => {
-      const { animeA, animeB, votesA = 0, votesB = 0 } = d.data();
-      if (!animeA || !animeB) return;
-      if (!wins[animeA]) wins[animeA] = { animeId: animeA, votes: 0 };
-      if (!wins[animeB]) wins[animeB] = { animeId: animeB, votes: 0 };
-      // Compte 1 victoire pour l'anime qui a remporté ce duel
-      if (votesA > votesB)      wins[animeA].votes += 1;
-      else if (votesB > votesA) wins[animeB].votes += 1;
-      // Égalité : personne ne gagne
-    });
-    return Object.values(wins)
-      .filter(a => a.votes > 0)
-      .sort((a, b) => b.votes - a.votes)
-      .slice(0, n);
-  } catch (e) {
-    console.warn('[Duel] getTopDuelWinners error:', e);
-    return [];
-  }
+/* Classement : aucun accès Firestore depuis le navigateur */
+async function getTopDuelWinners() {
+  return [];
 }
 
 /* getTopDuelWinners — inline pour éviter les problèmes d'import */

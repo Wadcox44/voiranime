@@ -5,7 +5,7 @@
  */
 
 export async function buildFranchise(animeId) {
-  const res = await fetch(`/api/franchise?id=${animeId}`);
+  const res = await window.VA_ENV.fetch(`/api/franchise?id=${animeId}`);
 
   if (!res.ok) {
     console.warn(`[Franchise] API error ${res.status}`);

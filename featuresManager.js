@@ -51,7 +51,7 @@ async function VA_initFeatures(piUserId) {
     const url = piUserId
       ? `/api/features?piUserId=${encodeURIComponent(piUserId)}`
       : '/api/features';
-    const res  = await fetch(url);
+    const res  = await window.VA_ENV.fetch(url);
     const data = await res.json();
 
     _features  = data.features  || {};

@@ -2,20 +2,11 @@
  * api/franchise.js — Vercel Serverless Function (ESM)
  */
 
-import { initializeApp, getApps, cert } from 'firebase-admin/app';
+import { requireService } from './_env.js';
 import { getFirestore } from 'firebase-admin/firestore';
 
-if (!getApps().length) {
-  initializeApp({
-    credential: cert({
-      projectId:   process.env.FIREBASE_PROJECT_ID,
-      clientEmail: process.env.FIREBASE_CLIENT_EMAIL,
-      privateKey:  (process.env.FIREBASE_PRIVATE_KEY || '').replace(/\\n/g, '\n'),
-    }),
-  });
-}
 
-const db        = getFirestore();
+let db; // initialisé après validation de l'environnement
 const CACHE_TTL = 7 * 24 * 60 * 60 * 1000;
 const JIKAN     = 'https://api.jikan.moe/v4';
 const DELAY     = 450;
@@ -109,6 +100,9 @@ export default async function handler(req, res) {
 
   const id = parseInt(req.query.id);
   if (!id) return res.status(400).json({ error: 'id manquant' });
+
+  if (!requireService(res, 'data')) return;
+  db = getFirestore();
 
   try {
     const snap = await db.collection('franchise_cache').doc(String(id)).get();

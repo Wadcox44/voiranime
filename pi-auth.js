@@ -6,8 +6,10 @@ const hasPiSDK = typeof window.Pi !== "undefined";
 /* ════════════════════════════════
    MODE HORS PI BROWSER (SAFE)
 ════════════════════════════════ */
-if (!isPiBrowser || !hasPiSDK) {
-  console.log("[Pi Auth] désactivé (hors Pi Browser)");
+const piEnabled = !!window.VA_ENV?.pi.enabled;
+
+if (!isPiBrowser || !hasPiSDK || !piEnabled) {
+  console.log("[Pi Auth] désactivé (hors Pi Browser ou environnement non validé)");
 
   window.piAuth = {
     user: null,
@@ -35,8 +37,6 @@ if (!isPiBrowser || !hasPiSDK) {
    MODE PI BROWSER (ACTIF)
 ════════════════════════════════ */
 else {
-  const PI_SANDBOX = true; // false en production mainnet
-
   window.piAuth = {
     user: null,
 
@@ -44,7 +44,7 @@ else {
       if (typeof Pi === "undefined") return;
 
       try {
-        Pi.init({ version: "2.0", sandbox: PI_SANDBOX });
+        window.VA_ENV.initPi();
         return this.authenticate();
       } catch (e) {
         console.warn("[Pi Auth] init error:", e);
@@ -67,7 +67,7 @@ else {
         localStorage.setItem("pi_user", JSON.stringify(this.user));
 
         // Enregistrer le visiteur (crée doc free si nouveau)
-        fetch("https://voir-anime.vercel.app/api/premium", {
+        window.VA_ENV.fetch("/api/premium", {
           method:  "POST",
           headers: { "Content-Type": "application/json" },
           body:    JSON.stringify({

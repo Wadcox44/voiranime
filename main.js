@@ -218,7 +218,7 @@ async function toggleFav(id, title, img) {
 
     // Sync serveur si connecté (non bloquant)
     if (piUser?.uid) {
-      fetch('/api/favorites', {
+      window.VA_ENV.fetch('/api/favorites', {
         method:  'POST',
         headers: { 'Content-Type': 'application/json' },
         body:    JSON.stringify({ action: 'remove', piUserId: piUser.uid, animeId: numId }),
@@ -230,7 +230,7 @@ async function toggleFav(id, title, img) {
   // ── Ajout : vérification serveur si connecté ─────────────────────────────
   if (piUser?.uid) {
     try {
-      const res  = await fetch('/api/favorites', {
+      const res  = await window.VA_ENV.fetch('/api/favorites', {
         method:  'POST',
         headers: { 'Content-Type': 'application/json' },
         body:    JSON.stringify({ action: 'add', piUserId: piUser.uid, animeId: numId, title, img }),
