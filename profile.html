@@ -961,6 +961,7 @@
       if (window.VA_ENV.initPi()) window._piReady = true;
     } catch(e) { console.warn('[pi-sdk] init failed:', e); }
   </script>
+  <script src="pi-auth.js" defer></script>
   <script src="js/i18n.js"></script>
   <script src="featuresManager.js"></script>
   <script src="premiumManager.js"></script>
@@ -1033,6 +1034,9 @@
     </button>
   </div>
 </div>
+
+<!-- Compte Pi gratuit (rempli par pi-auth.js) -->
+<div class="va-account" id="vaAccount"></div>
 
 <!-- BARRE D'ONGLETS STICKY -->
 <div class="profile-tabs-wrap">
@@ -1405,17 +1409,26 @@
     if (navRating) navRating.textContent = Object.keys(ratings).length ? Object.keys(ratings).length + ' rated' : 'Empty';
   }
 
+  /* ── Pseudo Pi vérifié (suit la connexion / déconnexion) ── */
+  var _defaultName = null;
+  function _showPiName() {
+    var nameEl = document.querySelector('.profile-name');
+    if (!nameEl) return;
+    var piUser = window.piAuth && window.piAuth.getUser();
+    if (piUser) {
+      if (_defaultName === null) _defaultName = nameEl.textContent;
+      nameEl.textContent = piUser.username;
+    } else if (_defaultName !== null) {
+      nameEl.textContent = _defaultName;
+      _defaultName = null;
+    }
+  }
+  document.addEventListener('va:auth', _showPiName);
+
   /* ── Stats grille ── */
   function renderStats() {
     // Afficher le pseudo Pi dans le nom
-    (function() {
-      var nameEl = document.querySelector('.profile-name');
-      if (!nameEl) return;
-      try {
-        var piUser = JSON.parse(localStorage.getItem('pi_user') || 'null');
-        if (piUser && piUser.username) nameEl.textContent = piUser.username;
-      } catch(e) {}
-    })();
+    _showPiName();
 
     const favs    = getFavs();
     const hist    = getHistory();
@@ -1937,8 +1950,6 @@
       }).catch(function() {});
     })
     .then(function(auth) {
-      // Persister le user Pi (même pattern que soutenir.html) — utile pour cancel ultérieur
-      try { localStorage.setItem('pi_user', JSON.stringify((auth && auth.user) || {})); } catch(e) {}
       // Mettre à jour notre référence locale au cas où piUser était null avant
       if (auth && auth.user) piUser = auth.user;
 

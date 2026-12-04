@@ -325,7 +325,6 @@ function initiatePiPayment() {
     }).catch(function(){});
   })
   .then(function(auth) {
-    try { localStorage.setItem('pi_user', JSON.stringify(auth.user || {})); } catch(e) {}
     log('⏳ Création du paiement…', 'info');
     Pi.createPayment(
       { amount: selectedAmount, memo: 'Don VoirAnime (' + selectedAmount + ' Pi)', metadata: { app:'voiranime', type:'donation' } },

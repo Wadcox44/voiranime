@@ -7230,3 +7230,9 @@ button.npg-cta-annual      { background: linear-gradient(135deg, #f59e0b, var(--
   .va-chips { padding: 0 16px 8px; }
   .search-expand.active { width: min(290px, calc(100vw - 24px)); animation: none; }
 }
+
+/* ── Compte Pi ── */
+.va-account { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 0 16px 12px; padding: 10px 14px; border: 1px solid rgba(167,139,250,0.25); border-radius: 12px; font-size: 0.82rem; overflow-wrap: anywhere; }
+.va-account-note { flex-basis: 100%; opacity: 0.7; font-size: 0.74rem; }
+.va-account-btn { min-height: 40px; padding: 8px 14px; border: none; border-radius: 9px; background: linear-gradient(135deg,#7c4dff,#a78bfa); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+.nav-avatar-btn.va-pi-on { outline: 2px solid #34d399; outline-offset: 1px; }

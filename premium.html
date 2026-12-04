@@ -489,6 +489,11 @@ function launchPremium(planKey) {
   }
   function clearStatus() { if (statusEl) statusEl.style.display = 'none'; }
 
+  if (!window.VA_ENV.payments.subscriptions) {
+    showStatus('⚠️ Les abonnements sont temporairement indisponibles.', 'warn');
+    return;
+  }
+
   /* Vérifier Pi Browser */
   if (!_piReady || typeof window.Pi === 'undefined') {
     if (typeof window.Pi !== 'undefined') {
@@ -521,7 +526,6 @@ function launchPremium(planKey) {
   })
   .then(function(auth) {
     if (auth && auth.user) {
-      try { localStorage.setItem('pi_user', JSON.stringify(auth.user)); } catch(e) {}
     }
     window.Pi.createPayment(
       {

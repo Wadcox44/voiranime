@@ -14,10 +14,14 @@
 
   const pi = Object.freeze({
     enabled: isProduction,   // DEV : inactif tant que non validé
-    sandbox: true,           // valeur actuelle de production, inchangée
+    sandbox: false,          // Mainnet (domaine de production uniquement)
   });
 
+  // Ancienne identité locale non vérifiée : invalidée
+  try { window.localStorage.removeItem('pi_user'); } catch {}
+
   let resolved = null;
+  let piReady = false;
   function resolveOrigin() {
     if (isProduction) return Promise.resolve(origin);
     resolved = resolved || window.fetch(origin + '/api/environment', { cache: 'no-store' })
@@ -42,7 +46,8 @@
 
     initPi() {
       if (!pi.enabled || typeof window.Pi === 'undefined') return false;
-      window.Pi.init({ version: '2.0', sandbox: pi.sandbox });
+      if (!piReady) window.Pi.init({ version: '2.0', sandbox: pi.sandbox });
+      piReady = true;
       return true;
     },
   });
