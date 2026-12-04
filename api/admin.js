@@ -1,6 +1,6 @@
 // api/admin.js
 // Endpoint admin unique — toutes les actions sur users et paiements
-// POST { secret, action, ...params }
+// POST { action, ...params } + Authorization: Bearer <secret admin>
 //
 // Actions disponibles :
 //   user_list         → liste users avec filtre optionnel
@@ -16,12 +16,13 @@
 //   test_premium      → simuler Premium (mode test, daysLeft fictif)
 //   admin_reset       → reset compte admin test
 
-import { requireService, appOrigin, PAYMENTS } from './_env.js';
+import { requireService, PAYMENTS } from './_env.js';
 import { sendAlert } from './_alerts.js';
 import { getFirestore, FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { checkRateLimit } from './_rateLimit.js';
 import { applyCors } from './_http.js';
 import { requirePiUser } from './_auth.js';
+import { bearerMatches } from './_secret.js';
 
 const ADMIN_SECRET   = process.env.ADMIN_SECRET;
 const RESEND_API_KEY = process.env.RESEND_API_KEY;
@@ -443,8 +444,8 @@ export default async function handler(req, res) {
 
   // ── Handler GET — appelé par la page admin pour login + stats ──────────
   if (req.method === 'GET') {
-    const { secret, action, range = '7d' } = req.query || {};
-    if (!secret || secret !== ADMIN_SECRET)
+    const { action, range = '7d' } = req.query || {};
+    if (!bearerMatches(req, ADMIN_SECRET))
       return res.status(401).json({ error: 'Unauthorized' });
 
     try {
@@ -458,13 +459,13 @@ export default async function handler(req, res) {
       return res.status(400).json({ error: `Unknown GET action: ${action}` });
     } catch(e) {
       console.error('[admin GET]', e);
-      return res.status(500).json({ error: 'Server error', message: e.message });
+      return res.status(500).json({ error: 'Server error' });
     }
   }
 
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
 
-  const { secret, action, ...params } = req.body || {};
+  const { action, secret: _ignored, ...params } = req.body || {};
 
   // ── Action contact — publique, pas de secret requis ───────────────────
   if (action === 'contact') {
@@ -472,7 +473,7 @@ export default async function handler(req, res) {
   }
 
   // Auth — toutes les autres actions nécessitent le secret
-  if (!secret || secret !== ADMIN_SECRET) {
+  if (!bearerMatches(req, ADMIN_SECRET)) {
     return res.status(401).json({ error: 'Unauthorized' });
   }
   if (!action) return res.status(400).json({ error: 'action required' });
@@ -581,13 +582,8 @@ export default async function handler(req, res) {
       if (!PAYMENTS.subscriptions) return res.status(503).json({ error: 'SERVICE_DISABLED', service: 'subscriptions' });
       const { paymentId } = params;
       if (!paymentId) return res.status(400).json({ error: 'paymentId required' });
-      // Déléguer à pi-repair
-      const r = await fetch(`${appOrigin()}/api/pi-repair`, {
-        method:  'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body:    JSON.stringify({ secret: ADMIN_SECRET }),
-      });
-      result = await r.json();
+      // La route pi-repair n'existe pas : aucune délégation, aucun secret transmis
+      return res.status(501).json({ error: 'NOT_IMPLEMENTED' });
     }
 
     else if (action === 'payment_refund_log') {
@@ -649,7 +645,7 @@ export default async function handler(req, res) {
 
   } catch(e) {
     console.error('[admin]', action, e);
-    return res.status(500).json({ error: 'Server error', message: e.message });
+    return res.status(500).json({ error: 'Server error' });
   }
 }
 

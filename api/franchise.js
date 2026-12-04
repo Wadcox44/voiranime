@@ -29,10 +29,10 @@ function dedupe(arr) {
   return arr.filter(a => { if (seen.has(a.mal_id)) return false; seen.add(a.mal_id); return true; });
 }
 
-async function jikanGet(path) {
+async function jikanGet(path, retries = 2) {
   await sleep(DELAY);
-  const r = await fetch(`${JIKAN}${path}`);
-  if (r.status === 429) { await sleep(2500); return jikanGet(path); }
+  const r = await fetch(`${JIKAN}${path}`, { signal: AbortSignal.timeout(4000) });
+  if (r.status === 429 && retries > 0) { await sleep(2500); return jikanGet(path, retries - 1); }
   if (!r.ok) throw new Error(`Jikan ${r.status} ${path}`);
   return r.json();
 }
@@ -99,8 +99,10 @@ async function buildFranchise(rootId) {
 export default async function handler(req, res) {
   if (applyCors(req, res, 'GET')) return;
 
-  const id = parseInt(req.query.id);
-  if (!id) return res.status(400).json({ error: 'id manquant' });
+  if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed' });
+  const raw = req.query?.id;
+  if (typeof raw !== 'string' || !/^[1-9]\d{0,6}$/.test(raw)) return res.status(400).json({ error: 'id invalide' });
+  const id = Number(raw);
 
   if (!requireService(res, 'data')) return;
   db = getFirestore();
@@ -127,6 +129,6 @@ export default async function handler(req, res) {
     return res.status(200).json(franchise);
   } catch (e) {
     console.error('Build error:', e.message);
-    return res.status(500).json({ error: e.message });
+    return res.status(502).json({ error: 'upstream error' });
   }
 }

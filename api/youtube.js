@@ -13,60 +13,65 @@ import { applyCors } from './_http.js';
 
 const YT_SEARCH = 'https://www.googleapis.com/youtube/v3/search';
 
-// Suffixes de recherche par priorité
-const SUFFIXES = [
-  'official trailer',
-  'trailer',
-  'opening',
-  'ending',
-  'teaser',
-  'official clip',
-];
+// Chaque recherche coûte du quota : deux essais au maximum
+const SUFFIXES = ['official trailer', 'trailer'];
+const MAX_TITLE = 150;
+const TIMEOUT_MS = 5000;
+const CACHE = new Map();           // par instance
+const CACHE_TTL = 60 * 60 * 1000;
+const MAX_ENTRIES = 500;
+const MAX_SEARCHES_PER_HOUR = 60;  // par instance, indicatif (pas un quota global)
+let windowStart = 0, searches = 0;
+
+function fail(res, status, error) {
+  res.setHeader('Cache-Control', 'no-store');
+  return res.status(status).json({ error });
+}
+
+function reply(res, status, body) {
+  res.setHeader('Cache-Control', 's-maxage=3600, stale-while-revalidate=86400');
+  return res.status(status).json(body);
+}
 
 export default async function handler(req, res) {
   if (applyCors(req, res, 'GET')) return;
+  if (req.method !== 'GET') return fail(res, 405, 'Method not allowed');
 
   const apiKey = process.env.YOUTUBE_API_KEY;
-  if (!apiKey) {
-    return res.status(500).json({ error: 'YouTube API key not configured' });
-  }
+  if (!apiKey) return fail(res, 503, 'YouTube unavailable');
 
-  const { title } = req.query;
-  if (!title || !title.trim()) {
-    return res.status(400).json({ error: 'Missing title parameter' });
-  }
+  const title = typeof req.query?.title === 'string' ? req.query.title.trim().replace(/\s+/g, ' ') : '';
+  if (!title) return fail(res, 400, 'Missing title parameter');
+  if (title.length > MAX_TITLE) return fail(res, 400, 'Title too long');
 
-  // Cache HTTP : 1h côté Vercel CDN
-  res.setHeader('Cache-Control', 's-maxage=3600, stale-while-revalidate=86400');
+  const key = title.toLowerCase();
+  const hit = CACHE.get(key);
+  if (hit && Date.now() - hit.ts < CACHE_TTL) return reply(res, hit.status, hit.body);
 
-  // Tente chaque suffix dans l'ordre
+  let status = 404, body = { error: 'No video found' };
   for (const suffix of SUFFIXES) {
+    if (Date.now() - windowStart > CACHE_TTL) { windowStart = Date.now(); searches = 0; }
+    if (++searches > MAX_SEARCHES_PER_HOUR) return fail(res, 429, 'YouTube quota exceeded');
     try {
-      const q   = encodeURIComponent(`${title.trim()} anime ${suffix}`);
+      const q   = encodeURIComponent(`${title} anime ${suffix}`);
       const url = `${YT_SEARCH}?part=snippet&q=${q}&type=video&maxResults=1&key=${apiKey}`;
-
-      const ytRes  = await fetch(url);
-
-      if (ytRes.status === 403) {
-        return res.status(429).json({ error: 'YouTube quota exceeded' });
-      }
-      if (!ytRes.ok) continue;
-
-      const data  = await ytRes.json();
-      const video = data.items?.[0];
-
+      const ytRes = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS) });
+      if (ytRes.status === 403 || ytRes.status === 429) return fail(res, 429, 'YouTube quota exceeded');
+      if (!ytRes.ok) return fail(res, 502, 'YouTube unavailable');
+      const video = (await ytRes.json()).items?.[0];
       if (video?.id?.videoId) {
-        return res.status(200).json({
-          videoId:  video.id.videoId,
-          title:    video.snippet?.title,
-          suffix,
-        });
+        status = 200;
+        body = { videoId: video.id.videoId, title: video.snippet?.title, suffix };
+        break;
       }
-    } catch (e) {
-      console.error(`[YouTube API] Error for suffix "${suffix}":`, e.message);
+    } catch {
+      // Ne pas journaliser l'erreur brute : l'URL contient la clé
+      console.error('[youtube] requête amont impossible');
+      return fail(res, 502, 'YouTube unavailable');
     }
   }
 
-  // Aucun résultat
-  return res.status(404).json({ error: 'No video found' });
+  if (CACHE.size >= MAX_ENTRIES) CACHE.delete(CACHE.keys().next().value);
+  CACHE.set(key, { ts: Date.now(), status, body });
+  return reply(res, status, body);
 }

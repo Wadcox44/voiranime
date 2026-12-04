@@ -1013,24 +1013,8 @@ function piToEur(piStr) {
 
 /* ── Auth ─────────────────────────────────────────────────────────────── */
 async function login() {
-  const s = document.getElementById('secretInput').value.trim();
-  if (!s) return;
-  document.getElementById('loginError').textContent = '';
-  SECRET = s;
-  const r = await api('admin', null, 'GET', `?action=stats&range=7d`);
-  if (r.ok) {
-    sessionStorage.setItem('va_admin_secret', s);
-    document.getElementById('loginScreen').style.display = 'none';
-    document.getElementById('app').style.display = 'block';
-    statsCache = r;
-    await fetchPiRate();
-    renderAll(r);
-    loadPayments();
-  } else {
-    SECRET = '';
-    document.getElementById('loginError').textContent =
-      r.error === 'Unauthorized' ? 'Secret incorrect.' : 'Erreur serveur — vérifiez les logs Vercel.';
-  }
+  document.getElementById('secretInput').value = '';
+  document.getElementById('loginError').textContent = 'Administration désactivée pendant la bêta.';
 }
 
 function logout() {
@@ -1039,44 +1023,21 @@ function logout() {
   location.reload();
 }
 
-// Auto-restore session
-window.addEventListener('DOMContentLoaded', async () => {
-  const saved = sessionStorage.getItem('va_admin_secret');
-  if (saved) {
-    SECRET = saved;
-    const r = await api('admin', null, 'GET', `?action=stats&range=7d`);
-    if (r.ok) {
-      document.getElementById('loginScreen').style.display = 'none';
-      document.getElementById('app').style.display = 'block';
-      statsCache = r;
-      await fetchPiRate();
-      renderAll(r);
-      loadPayments();
-    } else {
-      SECRET = '';
-      sessionStorage.removeItem('va_admin_secret');
-    }
-  }
-});
 
 /* ── API ──────────────────────────────────────────────────────────────── */
+// Administration désactivée pour la bêta : aucun secret n'est saisi, stocké ni envoyé.
+// L'interface est conservée ; une authentification serveur devra être conçue avant réactivation.
+const ADMIN_UI_ENABLED = false;
+try { sessionStorage.removeItem('va_admin_secret'); } catch (_) {}
+
 async function api(endpoint, body, method = 'POST', qs = '') {
+  if (!ADMIN_UI_ENABLED) return { error: 'ADMIN_DISABLED' };
   try {
-    const headers = { 'Content-Type': 'application/json' };
-    // Pour les GET : secret en query param (évite les problèmes CORS avec Authorization header)
-    // Pour les POST : secret dans le body
-    let opts;
-    if (method === 'GET') {
-      const sep = qs.includes('?') ? '&' : '?';
-      const fullQs = qs + sep + 'secret=' + encodeURIComponent(SECRET);
-      opts = { method: 'GET', headers };
-      const r = await window.VA_ENV.fetch(`/api/${endpoint}${fullQs}`, opts);
-      return r.json();
-    } else {
-      opts = { method: 'POST', headers, body: JSON.stringify({ secret: SECRET, ...(body || {}) }) };
-      const r = await window.VA_ENV.fetch(`/api/${endpoint}${qs}`, opts);
-      return r.json();
-    }
+    const opts = method === 'GET'
+      ? { method: 'GET' }
+      : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) };
+    const r = await window.VA_ENV.fetch(`/api/${endpoint}${qs}`, opts);
+    return r.json();
   } catch(e) { return { error: e.message }; }
 }
 

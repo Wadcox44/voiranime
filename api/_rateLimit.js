@@ -12,78 +12,52 @@
 //   maxRequests  : nombre max de requêtes autorisées dans la fenêtre
 //   windowSeconds: durée de la fenêtre en secondes
 
-import { getFirestore, FieldValue } from 'firebase-admin/firestore';
+import { createHmac } from 'node:crypto';
+import { getFirestore } from 'firebase-admin/firestore';
 
-// Extraire l'IP depuis les headers Vercel/proxy
+// IP fournie par la plateforme ; jamais stockée ni journalisée telle quelle
 function getIP(req) {
   return (
-    req.headers['x-forwarded-for']?.split(',')[0]?.trim() ||
     req.headers['x-real-ip'] ||
+    req.headers['x-forwarded-for']?.split(',')[0]?.trim() ||
     req.socket?.remoteAddress ||
     'unknown'
   );
 }
 
-// Nettoyer l'IP pour en faire une clé Firestore valide
-function sanitizeKey(ip) {
-  return ip.replace(/[:.]/g, '_').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64);
+// Empreinte à clé : non réversible sans le secret serveur
+function hashIP(ip) {
+  return createHmac('sha256', `ratelimit:${process.env.FIREBASE_PRIVATE_KEY || ''}`)
+    .update(ip).digest('hex').slice(0, 32);
 }
 
-export async function checkRateLimit(req, namespace = 'default', maxRequests = 30, windowSeconds = 60) {
+// failClosed : en cas d'erreur, refuser (écritures et opérations sensibles)
+export async function checkRateLimit(req, namespace = 'default', maxRequests = 30, windowSeconds = 60, { failClosed = false } = {}) {
   try {
-    const db      = getFirestore();
-    const ip      = getIP(req);
-    const key     = sanitizeKey(ip);
-    const now     = Date.now();
+    const db       = getFirestore();
     const windowMs = windowSeconds * 1000;
-    const docRef  = db.collection('_ratelimits').doc(`${namespace}_${key}`);
+    const docRef   = db.collection('_ratelimits').doc(`${namespace}_${hashIP(getIP(req))}`);
 
-    const doc = await docRef.get();
+    // Transaction : 1 lecture + 1 écriture ; aucune écriture une fois la limite atteinte
+    return await db.runTransaction(async (tx) => {
+      const now  = Date.now();
+      const doc  = await tx.get(docRef);
+      const data = doc.exists ? doc.data() : null;
+      const fresh = !data || now - (data.windowStart || 0) > windowMs;
 
-    if (!doc.exists) {
-      // Première requête — créer le compteur
-      await docRef.set({
-        count:     1,
-        windowStart: now,
-        ip,
-        namespace,
-        updatedAt: FieldValue.serverTimestamp(),
-      });
-      return false; // pas limité
-    }
+      if (!fresh && data.count >= maxRequests) return true;
 
-    const data = doc.data();
-    const windowStart = data.windowStart || 0;
-
-    if (now - windowStart > windowMs) {
-      // Fenêtre expirée — reset
-      await docRef.set({
-        count:       1,
-        windowStart: now,
-        ip,
-        namespace,
-        updatedAt:   FieldValue.serverTimestamp(),
+      const windowStart = fresh ? now : data.windowStart;
+      tx.set(docRef, {
+        count: fresh ? 1 : data.count + 1,
+        windowStart,
+        expireAt: new Date(windowStart + 24 * 3600 * 1000), // pour une politique TTL Firestore
       });
       return false;
-    }
-
-    if (data.count >= maxRequests) {
-      // Limite atteinte
-      console.warn(`[rate-limit] ${namespace} — IP ${ip} blocked (${data.count}/${maxRequests})`);
-      return true; // limité
-    }
-
-    // Incrémenter
-    await docRef.update({
-      count:     FieldValue.increment(1),
-      updatedAt: FieldValue.serverTimestamp(),
     });
-    return false;
-
-  } catch(e) {
-    // En cas d'erreur DB, laisser passer (fail open)
+  } catch (e) {
     console.error('[rate-limit] Error:', e.message);
-    return false;
+    return failClosed;
   }
 }
 

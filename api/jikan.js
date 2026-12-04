@@ -19,7 +19,7 @@ async function fetchJikan(path, retries = 3) {
 
   for (let i = 0; i < retries; i++) {
     try {
-      const res = await fetch(url);
+      const res = await fetch(url, { signal: AbortSignal.timeout(4000) });
       if (res.status === 429) {
         // Rate-limit Jikan : attente exponentielle
         await new Promise(r => setTimeout(r, (i + 1) * 1500));
@@ -32,13 +32,17 @@ async function fetchJikan(path, retries = 3) {
       await new Promise(r => setTimeout(r, 1000));
     }
   }
+  throw new Error('Jikan rate limited');
 }
 
 export default async function handler(req, res) {
   if (applyCors(req, res, 'GET')) return;
 
+  if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed' });
+
   const path = req.query.path;
-  if (!path) return res.status(400).json({ error: 'Missing path' });
+  if (typeof path !== 'string' || !path) return res.status(400).json({ error: 'Missing path' });
+  if (path.length > 300 || /\.\.|%2e|%2f|%5c/i.test(path)) return res.status(400).json({ error: 'Invalid path' });
 
   // Whitelist permissive : lettres, chiffres, /, ?, =, &, -, _, ., %, virgule, deux-points
   if (!/^[\w\/\-\?\=\&\.\,\:\%]+$/.test(path)) {
@@ -65,6 +69,7 @@ export default async function handler(req, res) {
     res.setHeader('X-Cache', 'MISS');
     res.json(data);
   } catch (e) {
-    res.status(502).json({ error: e.message || 'Jikan upstream error' });
+    console.error('[jikan]', e.message);
+    res.status(502).json({ error: 'Jikan upstream error' });
   }
 }

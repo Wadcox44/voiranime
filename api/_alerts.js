@@ -25,7 +25,7 @@ function buildEmail(type, data) {
           <tr><td style="padding:8px;color:#64748b">Date</td><td style="padding:8px">${now}</td></tr>
         </table>
         <p style="margin-top:16px">
-          <a href="${appOrigin()}/va-ctrl-9x#va-9xKm2pR" 
+          <a href="${appOrigin()}/va-ctrl-9x"
              style="background:#7c4dff;color:#fff;padding:10px 20px;border-radius:8px;text-decoration:none;font-weight:600">
             Réparer dans l'admin
           </a>
@@ -76,7 +76,7 @@ function buildEmail(type, data) {
         <h2 style="color:#ef4444">🚨 Pic d'inscriptions inhabituel</h2>
         <p>${data.newUsers || '?'} nouveaux inscrits en ${data.period || '1h'} — activité suspecte possible.</p>
         <p style="margin-top:16px">
-          <a href="${appOrigin()}/va-ctrl-9x#va-9xKm2pR"
+          <a href="${appOrigin()}/va-ctrl-9x"
              style="background:#7c4dff;color:#fff;padding:10px 20px;border-radius:8px;text-decoration:none;font-weight:600">
             Vérifier dans l'admin
           </a>
@@ -90,7 +90,7 @@ function buildEmail(type, data) {
         <h2 style="color:#f59e0b">🔧 Paiements en attente de réparation</h2>
         <p>${data.count || '?'} paiement(s) sont dans l'état <strong>paid_not_activated</strong>.</p>
         <p style="margin-top:16px">
-          <a href="${appOrigin()}/va-ctrl-9x#va-9xKm2pR"
+          <a href="${appOrigin()}/va-ctrl-9x"
              style="background:#7c4dff;color:#fff;padding:10px 20px;border-radius:8px;text-decoration:none;font-weight:600">
             Réparer dans l'admin
           </a>
