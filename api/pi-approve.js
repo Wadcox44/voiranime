@@ -1,60 +1,37 @@
-// api/pi-approve.js
-// Approbation paiement Pi Network + enregistrement transaction Firestore
-// POST { paymentId, plan?, piUserId?, piUsername? }
+// api/pi-approve.js — approbation d'un don volontaire en Pi (aucun abonnement, aucun droit).
+// POST { paymentId } avec Authorization: Bearer <jeton Pi>
 
-import { requireService } from './_env.js';
-import { getFirestore, FieldValue }      from 'firebase-admin/firestore';
-import { applyCors } from './_http.js';
-
-const PI_API     = 'https://api.minepi.com/v2';
-const PI_API_KEY = process.env.PI_APP_API_KEY;
-
+import { openRequest, readPayment, approvePayment, paymentProblem, isApproved, isCompleted, record, fail, unreadable, refusal } from './_donation.js';
 
 export default async function handler(req, res) {
-  if (applyCors(req, res, 'POST')) return;
-  if (req.method !== 'POST')   return res.status(405).json({ error: 'Method not allowed' });
-  if (!requireService(res, 'payments')) return;
+  const request = await openRequest(req, res, ['paymentId']);
+  if (!request) return;
+  const { ctx, user, body: { paymentId } } = request;
+  const who = { ctx, user, paymentId };
 
-  const { paymentId, plan, piUserId, piUsername } = req.body || {};
-  if (!paymentId) return res.status(400).json({ error: 'paymentId required' });
-
-  try {
-    // 1. Approuver auprès de Pi Network
-    const piRes = await fetch(`${PI_API}/payments/${paymentId}/approve`, {
-      method:  'POST',
-      headers: { 'Authorization': `Key ${PI_API_KEY}`, 'Content-Type': 'application/json' },
-    });
-
-    if (!piRes.ok) {
-      const err = await piRes.text();
-      console.error('[pi-approve] Pi API error:', piRes.status, err);
-      return res.status(piRes.status).json({ error: 'Pi approval failed', details: err });
-    }
-
-    const data = await piRes.json();
-
-    // 2. Enregistrer la transaction en Firestore (idempotent via set merge)
-    try {
-      const db = getFirestore();
-      await db.collection('transactions').doc(paymentId).set({
-        paymentId,
-        status:     'pending',
-        plan:       plan    || null,
-        piUserId:   piUserId   || null,
-        piUsername: piUsername || null,
-        createdAt:  FieldValue.serverTimestamp(),
-        attempts:   0,
-        error:      null,
-      }, { merge: true }); // merge : ne pas écraser si déjà existant (double-appel)
-    } catch (dbErr) {
-      // DB non bloquant — le paiement continue même si Firestore échoue ici
-      console.error('[pi-approve] Firestore write failed:', dbErr.message);
-    }
-
-    return res.status(200).json({ ok: true, paymentId, data });
-
-  } catch (e) {
-    console.error('[pi-approve]', e);
-    return res.status(500).json({ error: 'Server error' });
+  const { status, payment } = await readPayment(ctx, paymentId);
+  if (!payment) return unreadable(res, status);
+  const problem = paymentProblem(payment, who);
+  if (problem) return refusal(res, problem);
+  if (payment.status.developer_completed === true) {
+    return isCompleted(payment, who, payment.amount, payment.transaction?.txid)
+      ? res.status(200).json({ ok: true, status: 'completed' }) : fail(res, 409, 'NOT_VERIFIED');
   }
+
+  const approved = payment.status.developer_approved === true;
+  try {
+    // Trace écrite AVANT l'approbation : sans elle, rien n'est approuvé
+    await record(who, payment, approved ? 'approved' : 'approving');
+  } catch (e) {
+    return e.message === 'CONFLICT' ? fail(res, 409, 'CONFLICT') : fail(res, 503, 'STORAGE_UNAVAILABLE');
+  }
+
+  if (!approved) {
+    let result = (await approvePayment(ctx, paymentId)).payment;
+    // Réponse perdue ou double appel : relire l'état réel
+    if (!isApproved(result, who, payment.amount)) result = (await readPayment(ctx, paymentId)).payment;
+    if (!isApproved(result, who, payment.amount)) return fail(res, 503, 'PI_UNAVAILABLE');
+    try { await record(who, payment, 'approved'); } catch { console.error('[donation] Statut approuvé non enregistré'); }
+  }
+  return res.status(200).json({ ok: true, status: 'approved' });
 }

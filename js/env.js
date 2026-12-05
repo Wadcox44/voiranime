@@ -28,6 +28,10 @@
   // Ancienne identité locale non vérifiée : invalidée
   try { window.localStorage.removeItem('pi_user'); } catch {}
 
+  // Dons : flag en dur en production ; en Sandbox DEV, seulement si le serveur le confirme
+  let sandboxDonations = false;
+  const donationsOn = () => (isProduction ? payments.donations : sandboxDonations);
+
   let resolved = null;
   let piReady = false;
   function resolveOrigin() {
@@ -36,7 +40,13 @@
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
         if (!d || d.name !== 'development' || d.origin !== origin) return null;
-        if (origin === SANDBOX_ORIGIN && d.piSandbox === true) pi = Object.freeze({ enabled: true, sandbox: true });
+        if (origin === SANDBOX_ORIGIN && d.piSandbox === true) {
+          pi = Object.freeze({ enabled: true, sandbox: true });
+          if (d.piDonations === true) {
+            sandboxDonations = true;
+            root?.classList?.remove('va-no-donations');
+          }
+        }
         return origin;
       })
       .catch(() => null);
@@ -47,6 +57,7 @@
     isProduction,
     payments,
     premium,
+    get donations() { return donationsOn(); },
     get pi() { return pi; },
 
     // Configuration Pi définitive (attend la confirmation du serveur hors production)
@@ -56,8 +67,8 @@
 
     // Requête API en URL absolue (Pi Browser), uniquement vers une origine validée
     async fetch(path, options) {
-      const paymentOff = path.startsWith('/api/pi-') && !(payments.subscriptions && payments.donations);
-      const apiOrigin = path.startsWith('/api/') && !paymentOff ? await resolveOrigin() : null;
+      let apiOrigin = path.startsWith('/api/') ? await resolveOrigin() : null;
+      if (path.startsWith('/api/pi-') && !donationsOn()) apiOrigin = null;
       if (!apiOrigin) throw new Error('API désactivée dans cet environnement');
       return window.fetch(apiOrigin + path, options);
     },

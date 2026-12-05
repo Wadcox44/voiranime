@@ -14,7 +14,7 @@ function deny(res, status, error) {
 }
 
 // Retourne { uid, username } ou null (la réponse d'erreur est alors déjà envoyée)
-// allowSandbox : réservé à /api/account ; les autres routes restent en production uniquement.
+// allowSandbox : réservé à /api/account et aux dons en Sandbox ; les autres routes restent en production uniquement.
 export async function requirePiUser(req, res, { allowSandbox = false } = {}) {
   // Hors production : seulement le test Sandbox activé, depuis l'origine DEV exacte
   const sandbox = allowSandbox && piSandboxEnabled(req) && req.headers.origin === appOrigin();

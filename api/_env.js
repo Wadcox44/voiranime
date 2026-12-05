@@ -19,7 +19,6 @@ export const FEATURES = Object.freeze({ premium: false, notifications: false, ad
 const SERVICES = {
   data:          { envs: ['production', 'development'], vars: [] },
   premium:       { envs: ['production'], vars: [] },
-  payments:      { envs: ['production'], vars: ['PI_APP_API_KEY'] },
   admin:         { envs: ['production'], vars: ['ADMIN_SECRET'] },
   contact:       { envs: ['production'], vars: [] },
   notifications: { envs: ['production'], vars: ['CRON_SECRET'] },
@@ -55,8 +54,6 @@ function firebaseCredentials() {
 export function serviceAllowed(service) {
   if (FEATURES[service] === false) return false;
   const rule = SERVICES[service];
-  // pi-approve / pi-complete traitent les deux types sans les vérifier : les deux flags sont requis
-  if (service === 'payments' && !(PAYMENTS.subscriptions && PAYMENTS.donations)) return false;
   return !!rule
     && rule.envs.includes(envName())
     && rule.vars.every((v) => !!process.env[v])
@@ -76,6 +73,24 @@ export function piSandboxEnabled(req) {
     && appOrigin() === `https://${SANDBOX_HOST}`
     && req?.headers?.host === SANDBOX_HOST
     && serviceAllowed('data');
+}
+
+// Dons volontaires uniquement (les abonnements n'ont plus aucune route de paiement).
+// Production : fermé tant que PAYMENTS.donations est faux ; clé et portefeuille Mainnet.
+// DEV : Sandbox ouvert ET PI_DONATIONS_SANDBOX=true ; variables Testnet distinctes,
+// la clé Mainnet n'y est jamais lue. Retourne null = refus.
+export function donationContext(req) {
+  let sandbox = false;
+  if (envName() === 'production') {
+    if (!PAYMENTS.donations) return null;
+  } else {
+    if (!piSandboxEnabled(req) || process.env.PI_DONATIONS_SANDBOX !== 'true') return null;
+    sandbox = true;
+  }
+  const apiKey = process.env[sandbox ? 'PI_TESTNET_API_KEY' : 'PI_APP_API_KEY'];
+  const wallet = process.env[sandbox ? 'PI_TESTNET_WALLET' : 'PI_APP_WALLET'];   // adresse publique attendue
+  if (!apiKey || !wallet || !serviceAllowed('data')) return null;
+  return { sandbox, apiKey, wallet, network: sandbox ? 'Pi Testnet' : 'Pi Network' };
 }
 
 // À appeler en tête de handler : initialise Firebase ou répond 503

@@ -242,7 +242,7 @@
 
     <div class="support-custom">
       <label for="customAmount">Montant libre</label>
-      <input type="number" id="customAmount" placeholder="Autre montant" min="0.01" step="0.01"/>
+      <input type="number" id="customAmount" placeholder="Autre montant" min="0.01" max="1000000" step="0.01"/>
       <span class="support-custom-currency">Pi</span>
     </div>
 
@@ -286,87 +286,196 @@
 </footer>
 
 <script>
-let selectedAmount = 2, piReady = false, paying = false;
+// Don volontaire en Pi : aucun avantage en échange. Le serveur revérifie tout auprès de Pi.
+const MIN_PI = 0.01, MAX_PI = 1000000;   // mêmes bornes que api/_donation.js
+let selectedAmount = 2, piReady = false, paying = false, confirming = false;
+// Session Pi de la page : jeton en mémoire, tentative en cours, paiements incomplets déjà traités
+let piToken = null, attempt = null, recovering = false, handled = new Set(), waiting = null;
+
+function tr(key, params) { return window.t(key, params); }
+function validAmount(v) { return Number.isFinite(v) && v >= MIN_PI && v <= MAX_PI && Math.round(v * 100) / 100 === v; }
+function setLabel(text) { document.getElementById('payBtnLabel').textContent = text; }
+function amountLabel() { setLabel(validAmount(selectedAmount) ? tr('s.send', selectedAmount) : tr('s.choose')); }
+function lock(on) {
+  paying = on;
+  document.querySelectorAll('#payBtnDon, #customAmount, .amount-btn').forEach(function(el) { el.disabled = on; });
+}
+function amountChanged() {
+  if (confirming) { confirming = false; document.getElementById('payStatus').classList.add('hidden'); }
+  amountLabel();
+}
 
 window.addEventListener('load', function() {
   document.querySelectorAll('.amount-btn').forEach(function(btn) {
     btn.onclick = function() {
+      if (paying) return;
       document.querySelectorAll('.amount-btn').forEach(function(b) { b.classList.remove('selected'); });
       btn.classList.add('selected');
       selectedAmount = parseFloat(btn.getAttribute('data-amount'));
       document.getElementById('customAmount').value = '';
-      document.getElementById('payBtnLabel').textContent = 'Envoyer ' + selectedAmount + ' Pi via Pi Wallet';
+      amountChanged();
     };
   });
   var ci = document.getElementById('customAmount');
   if (ci) ci.oninput = function() {
-    var v = parseFloat(this.value);
-    if (v > 0) {
+    // Saisie invalide : ne jamais retomber sur un montant choisi auparavant
+    var selected = document.querySelector('.amount-btn.selected');
+    if (this.value === '' && !this.validity.badInput) {
+      selectedAmount = selected ? parseFloat(selected.getAttribute('data-amount')) : null;
+    } else {
       document.querySelectorAll('.amount-btn').forEach(function(b) { b.classList.remove('selected'); });
-      selectedAmount = v;
-      document.getElementById('payBtnLabel').textContent = 'Envoyer ' + v + ' Pi via Pi Wallet';
+      // Écriture décimale simple, 2 décimales au plus : aucun arrondi silencieux
+      selectedAmount = /^\d+(\.\d{1,2})?$/.test(this.value) ? Number(this.value) : NaN;
     }
+    amountChanged();
   };
-  if (window.VA_ENV.payments.donations && typeof window.Pi !== 'undefined') {
-    try { piReady = window.VA_ENV.initPi(); } catch(e) {}
-  }
+  window.VA_ENV.resolvePi().then(function() {
+    if (window.VA_ENV.donations && typeof window.Pi !== 'undefined') {
+      try { piReady = window.VA_ENV.initPi(); } catch(e) {}
+    }
+  });
 });
 
 function initiatePiPayment() {
-  if (!window.VA_ENV.payments.donations) { log('⚠️ Les dons sont temporairement indisponibles.', 'warn'); return; }
+  if (!window.VA_ENV.donations) { log(tr('support.unavailable'), 'warn'); return; }
   if (paying) return;
   if (typeof window.Pi !== 'undefined' && !piReady) {
     try { piReady = window.VA_ENV.initPi(); } catch(e) {}
   }
-  if (!piReady) { log('⚠️ Ouvre VoirAnime dans Pi Browser pour payer en Pi.', 'warn'); return; }
-  if (!selectedAmount || selectedAmount <= 0) { log('⚠️ Choisis un montant.', 'warn'); return; }
+  if (!piReady) { log(tr('don.piBrowser'), 'warn'); return; }
+  if (!validAmount(selectedAmount)) { log(tr('don.invalid'), 'warn'); return; }
 
-  paying = true;
-  document.getElementById('payBtnDon').disabled = true;
-  log('⏳ Authentification Pi…', 'info');
+  // Premier appui : information et consentement ; rien n'est demandé à Pi
+  if (!confirming) {
+    confirming = true;
+    setLabel(tr('don.confirmBtn', { amount: selectedAmount }));
+    log(tr('don.confirm', { amount: selectedAmount }), 'info');
+    return;
+  }
+  confirming = false;
+  donate(selectedAmount);
+}
 
-  Pi.authenticate(['payments', 'username'], function(p) {
-    if (!p || !p.identifier) return;
-    window.VA_ENV.fetch('/api/pi-complete', { method:'POST', headers:{'Content-Type':'application/json'},
-      body: JSON.stringify({ paymentId: p.identifier, txid: p.transaction && p.transaction.txid })
-    }).catch(function(){});
-  })
-  .then(function(auth) {
-    log('⏳ Création du paiement…', 'info');
+async function donate(amount) {
+  lock(true);
+  amountLabel();
+  document.getElementById('supportMerci').style.display = 'none';
+  log(tr('don.auth'), 'info');
+  const me = attempt = { submitted: false, settled: false };
+  piToken = null; handled = new Set(); waiting = null;
+
+  try {
+    const auth = await Pi.authenticate(['payments', 'username'], onIncomplete);
+    piToken = auth.accessToken;
+  } catch (e) { return end(tr('don.authError'), 'error'); }
+
+  // Paiement interrompu signalé pendant l'autorisation : le reprendre, sans en créer un autre
+  if (waiting) return recover(waiting);
+  if (recovering || me !== attempt) return;
+
+  // Les rappels d'une tentative abandonnée ou terminée sont ignorés
+  const live = function() { return me === attempt && !me.settled && !recovering; };
+  log(tr('don.creating'), 'info');
+  try {
     Pi.createPayment(
-      { amount: selectedAmount, memo: 'Don VoirAnime (' + selectedAmount + ' Pi)', metadata: { app:'voiranime', type:'donation' } },
+      { amount: amount, memo: 'Don VoirAnime (' + amount + ' Pi)', metadata: { app:'voiranime', type:'donation' } },
       {
         onReadyForServerApproval: function(pid) {
-          log('⏳ Approbation serveur…', 'info');
-          window.VA_ENV.fetch('/api/pi-approve', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ paymentId: pid }) })
-            .then(function(r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
-            .then(function() { log('✅ Approuvé — signe dans ton wallet Pi', 'success'); })
-            .catch(function(e) { log('⚠️ ' + e.message, 'warn'); });
+          if (me !== attempt || recovering) return;
+          log(tr('don.approving'), 'info');
+          server('/api/pi-approve', piToken, { paymentId: pid })
+            .then(function() { if (live() && !me.submitted) log(tr('don.sign'), 'info'); })
+            .catch(function(e) {
+              if (live() && !me.submitted) { me.settled = true; end(tr(e.refused ? 'don.error' : 'don.pending'), e.refused ? 'error' : 'warn'); }
+            });
         },
         onReadyForServerCompletion: function(pid, txid) {
-          log('⏳ Finalisation…', 'info');
-          window.VA_ENV.fetch('/api/pi-complete', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ paymentId: pid, txid: txid }) })
-            .then(function(r) { return r.json(); })
-            .then(function() { done(); })
-            .catch(function() { done(); });
+          if (me !== attempt || recovering || me.submitted) return;
+          me.submitted = true; me.settled = false;
+          lock(true);
+          log(tr('don.completing'), 'info');
+          server('/api/pi-complete', piToken, { paymentId: pid, txid: txid })
+            .then(function() { if (me === attempt) done(); })
+            .catch(function() { if (me === attempt) { me.settled = true; end(tr('don.pending'), 'warn'); } });
         },
-        onCancel: function() { log('Don annulé.', 'info'); reset(); },
-        onError:  function(e) { log('❌ ' + (e && e.message || String(e)), 'error'); reset(); }
+        onCancel: function() { if (live() && !me.submitted) { me.settled = true; end(tr('don.cancel'), 'info'); } },
+        onError:  function() { failed(me); }
       }
     );
-  })
-  .catch(function(e) { log('❌ Auth : ' + (e && e.message || String(e)), 'error'); reset(); });
+  } catch (e) { failed(me); }
+}
+
+// Le SDK peut signaler l'erreur AVANT le paiement incomplet : attendre avant d'annoncer un échec
+function failed(me) {
+  setTimeout(function() {
+    if (me !== attempt || me.settled || recovering || me.submitted) return;
+    me.settled = true;
+    end(tr('don.error'), 'error');
+  }, 1500);
+}
+
+// Appelé par le SDK à l'autorisation ou pendant createPayment, parfois plusieurs fois
+function onIncomplete(p) {
+  if (!p || !p.identifier || handled.has(p.identifier)) return;
+  handled.add(p.identifier);
+  if (!piToken) { waiting = p; return; }
+  recover(p);
+}
+
+async function recover(p) {
+  if (recovering || (attempt && attempt.submitted && !attempt.settled)) return;
+  recovering = true;
+  waiting = null;
+  attempt = null;
+  confirming = false;
+  lock(true);
+  amountLabel();
+  const txid = p.transaction && p.transaction.txid;
+  let key = 'don.open', level = 'warn';
+  if (txid) {
+    log(tr('don.completing'), 'info');
+    try {
+      await server('/api/pi-complete', piToken, { paymentId: p.identifier, txid: txid });
+      key = 'don.recovered'; level = 'success';
+    } catch (e) { key = e.refused ? 'don.open' : 'don.pending'; }
+  }
+  recovering = false;
+  end(tr(key), level);
+}
+
+// Appel serveur ; deux nouveaux essais si le résultat est temporairement inconnu
+async function server(path, token, body) {
+  for (let tries = 1; ; tries++) {
+    let res = null, data = null;
+    try {
+      res = await window.VA_ENV.fetch(path, {
+        method: 'POST',
+        cache: 'no-store',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(30000),
+      });
+      data = await res.json();
+    } catch (e) {}
+    if (res && res.ok && data && data.ok === true) return data;
+    const code = data && data.error;
+    const retry = !res || res.status >= 500 || code === 'NOT_VERIFIED';
+    // Refus définitif sur le paiement ; tout le reste est un résultat inconnu
+    const refused = !retry && [400, 403, 404, 409].includes(res.status);
+    if (!retry || tries === 3) throw Object.assign(new Error('SERVER'), { refused: refused });
+    await new Promise(function(r) { setTimeout(r, 2000 * tries); });
+  }
 }
 
 function done() {
-  log('💜 Don reçu. Merci !', 'success');
   var m = document.getElementById('supportMerci');
   if (m) { m.style.display = 'block'; setTimeout(function() { m.style.display = 'none'; }, 6000); }
-  reset();
+  if (attempt) attempt.settled = true;
+  end(tr('don.success'), 'success');
 }
-function reset() {
-  paying = false;
-  document.getElementById('payBtnDon').disabled = false;
+function end(msg, level) {
+  log(msg, level);
+  lock(false);
 }
 function log(msg, level) {
   var s=document.getElementById('payStatus'), i=document.getElementById('payStatusIcon'), m=document.getElementById('payStatusMsg');

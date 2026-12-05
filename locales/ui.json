@@ -255,5 +255,21 @@
   "lib.empty": ["Vide", "Empty", "Vacío", "Leer"],
   "lib.count_fav": ["{0} anime", "{0} anime", "{0} animes", "{0} Anime"],
   "lib.count_visited": ["{0} visités", "{0} visited", "{0} visitados", "{0} besucht"],
-  "lib.count_rated": ["{0} notés", "{0} rated", "{0} valorados", "{0} bewertet"]
+  "lib.count_rated": ["{0} notés", "{0} rated", "{0} valorados", "{0} bewertet"],
+  "don.confirm": ["Don volontaire de {amount} Pi, sans contrepartie ni avantage. Pi va demander l'autorisation « paiements ». Appuie de nouveau pour confirmer.", "Voluntary donation of {amount} Pi, with nothing in return. Pi will ask for the “payments” permission. Tap again to confirm.", "Donación voluntaria de {amount} Pi, sin contrapartida ni ventajas. Pi pedirá el permiso «pagos». Pulsa de nuevo para confirmar.", "Freiwillige Spende von {amount} Pi ohne Gegenleistung oder Vorteil. Pi fragt nach der Berechtigung „Zahlungen“. Zum Bestätigen erneut tippen."],
+  "don.confirmBtn": ["Confirmer le don de {amount} Pi", "Confirm donation of {amount} Pi", "Confirmar donación de {amount} Pi", "Spende von {amount} Pi bestätigen"],
+  "don.invalid": ["Montant invalide : de 0,01 à 1 000 000 Pi, 2 décimales maximum.", "Invalid amount: 0.01 to 1,000,000 Pi, 2 decimals maximum.", "Importe no válido: de 0,01 a 1 000 000 Pi, 2 decimales como máximo.", "Ungültiger Betrag: 0,01 bis 1.000.000 Pi, höchstens 2 Nachkommastellen."],
+  "don.piBrowser": ["Ouvre VoirAnime dans Pi Browser pour faire un don.", "Open VoirAnime in Pi Browser to donate.", "Abre VoirAnime en Pi Browser para donar.", "Öffne VoirAnime im Pi Browser, um zu spenden."],
+  "don.auth": ["Autorisation Pi…", "Pi authorization…", "Autorización de Pi…", "Pi-Autorisierung…"],
+  "don.authError": ["Autorisation Pi refusée ou impossible. Aucun paiement créé.", "Pi authorization refused or unavailable. No payment created.", "Autorización de Pi rechazada o no disponible. No se ha creado ningún pago.", "Pi-Autorisierung abgelehnt oder nicht möglich. Keine Zahlung erstellt."],
+  "don.creating": ["Création du paiement…", "Creating the payment…", "Creando el pago…", "Zahlung wird erstellt…"],
+  "don.approving": ["Vérification du paiement…", "Checking the payment…", "Verificando el pago…", "Zahlung wird geprüft…"],
+  "don.sign": ["Paiement approuvé : confirme-le dans ton wallet Pi.", "Payment approved: confirm it in your Pi wallet.", "Pago aprobado: confírmalo en tu monedero Pi.", "Zahlung freigegeben: Bestätige sie in deiner Pi-Wallet."],
+  "don.completing": ["Finalisation…", "Finalizing…", "Finalizando…", "Wird abgeschlossen…"],
+  "don.success": ["Don reçu. Merci !", "Donation received. Thank you!", "Donación recibida. ¡Gracias!", "Spende erhalten. Danke!"],
+  "don.recovered": ["Un don précédent vient d'être finalisé. Aucun nouveau paiement n'a été créé.", "A previous donation has just been completed. No new payment was created.", "Se acaba de finalizar una donación anterior. No se ha creado ningún pago nuevo.", "Eine frühere Spende wurde soeben abgeschlossen. Es wurde keine neue Zahlung erstellt."],
+  "don.cancel": ["Don annulé.", "Donation cancelled.", "Donación cancelada.", "Spende abgebrochen."],
+  "don.error": ["Le paiement n'a pas abouti. Réessaie plus tard.", "The payment did not go through. Try again later.", "El pago no se ha completado. Inténtalo más tarde.", "Die Zahlung ist nicht zustande gekommen. Versuche es später erneut."],
+  "don.pending": ["Paiement en attente de confirmation. Ne paie pas une seconde fois : reviens plus tard et appuie sur le bouton pour le vérifier.", "Payment awaiting confirmation. Do not pay twice: come back later and tap the button to check it.", "Pago pendiente de confirmación. No pagues dos veces: vuelve más tarde y pulsa el botón para comprobarlo.", "Zahlung wartet auf Bestätigung. Nicht doppelt zahlen: Komm später zurück und tippe auf die Schaltfläche, um sie zu prüfen."],
+  "don.open": ["Un paiement précédent n'est pas terminé. Aucun nouveau paiement n'a été créé. Si cela persiste, écris à voiranime.admin@gmail.com.", "A previous payment is not finished. No new payment was created. If this persists, email voiranime.admin@gmail.com.", "Un pago anterior no ha terminado. No se ha creado ningún pago nuevo. Si persiste, escribe a voiranime.admin@gmail.com.", "Eine frühere Zahlung ist nicht abgeschlossen. Es wurde keine neue erstellt. Falls das anhält, schreib an voiranime.admin@gmail.com."]
 }

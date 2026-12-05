@@ -1,217 +1,41 @@
-// api/pi-complete.js
-// Completion paiement Pi + activation Premium avec retry 3x + idempotency
-// POST { paymentId, txid, plan?, piUserId?, piUsername? }
+// api/pi-complete.js — finalisation d'un don volontaire en Pi, et reprise d'un don interrompu.
+// POST { paymentId, txid } avec Authorization: Bearer <jeton Pi>. Aucun Premium, aucun droit accordé.
 
-import { requireService, appOrigin }   from './_env.js';
-import { getFirestore, FieldValue }      from 'firebase-admin/firestore';
-import { sendAlert }                     from './_alerts.js';
-import { applyCors } from './_http.js';
+import { openRequest, readPayment, completePayment, paymentProblem, isCompleted, record, fail, unreadable, refusal } from './_donation.js';
 
-const PI_API     = 'https://api.minepi.com/v2';
-const PI_API_KEY = process.env.PI_APP_API_KEY;
-
-
-// ── Step 1 : completion Pi Network ──────────────────────────────────────────
-async function completeWithPi(paymentId, txid) {
-  const res = await fetch(`${PI_API}/payments/${paymentId}/complete`, {
-    method:  'POST',
-    headers: { 'Authorization': `Key ${PI_API_KEY}`, 'Content-Type': 'application/json' },
-    body:    JSON.stringify({ txid }),
-  });
-  if (!res.ok) {
-    const err = await res.text();
-    throw new Error(`Pi complete failed: ${res.status} ${err}`);
-  }
-  return res.json();
-}
-
-// ── Step 2 : activation Premium avec retry ───────────────────────────────────
-const MAX_ATTEMPTS  = 3;
-const RETRY_DELAY   = 800; // ms entre chaque tentative
-
-async function sleep(ms) {
-  return new Promise(resolve => setTimeout(resolve, ms));
-}
-
-async function activatePremiumWithRetry(piUserId, plan, paymentId, txid, piUsername) {
-  let lastError = null;
-
-  for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
-    try {
-      const res = await fetch(`${appOrigin()}/api/premium`, {
-        method:  'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body:    JSON.stringify({ action: 'activate', piUserId, plan, paymentId, txid, piUsername }),
-      });
-
-      if (!res.ok) {
-        const text = await res.text();
-        throw new Error(`HTTP ${res.status}: ${text}`);
-      }
-
-      const data = await res.json();
-      if (!data.ok && !data.isPremium && !data.premium?.isPremium) {
-        throw new Error(`Activation returned ok=false: ${JSON.stringify(data)}`);
-      }
-
-      return { success: true, data, attempts: attempt };
-
-    } catch (err) {
-      lastError = err;
-      console.error(`[pi-complete] activation attempt ${attempt}/${MAX_ATTEMPTS} failed:`, err.message);
-      if (attempt < MAX_ATTEMPTS) await sleep(RETRY_DELAY * attempt); // délai croissant
-    }
-  }
-
-  return { success: false, error: lastError?.message, attempts: MAX_ATTEMPTS };
-}
-
-// ── Helpers Firestore ────────────────────────────────────────────────────────
-async function updateTransaction(paymentId, fields) {
-  try {
-    const db = getFirestore();
-    await db.collection('transactions').doc(paymentId).set(fields, { merge: true });
-  } catch (e) {
-    console.error('[pi-complete] Firestore update failed:', e.message);
-  }
-}
-
-// ── Idempotency : vérifier si déjà activé ────────────────────────────────────
-async function isAlreadyActivated(paymentId) {
-  try {
-    const db  = getFirestore();
-    const doc = await db.collection('transactions').doc(paymentId).get();
-    if (!doc.exists) return false;
-    return doc.data().status === 'activated';
-  } catch (e) {
-    console.error('[pi-complete] idempotency check failed:', e.message);
-    return false; // en cas d'erreur DB, on continue (mieux activer 2x que 0x)
-  }
-}
-
-// ── Handler principal ────────────────────────────────────────────────────────
 export default async function handler(req, res) {
-  if (applyCors(req, res, 'POST')) return;
-  if (req.method !== 'POST')   return res.status(405).json({ error: 'Method not allowed' });
-  if (!requireService(res, 'payments')) return;
+  const request = await openRequest(req, res, ['paymentId', 'txid']);
+  if (!request) return;
+  const { ctx, user, body: { paymentId, txid } } = request;
+  const who = { ctx, user, paymentId };
 
-  const {
-    paymentId: bodyPaymentId,
-    txid:      bodyTxid,
-    payment,
-    piUserId,
-    plan,
-    piUsername,
-  } = req.body || {};
+  const { status, payment } = await readPayment(ctx, paymentId);
+  if (!payment) return unreadable(res, status);
+  const problem = paymentProblem(payment, who);
+  if (problem) return refusal(res, problem);
 
-  const paymentId = bodyPaymentId || payment?.identifier;
-  const txid      = bodyTxid      || payment?.transaction?.txid;
-
-  if (!paymentId || !txid) {
-    return res.status(400).json({
-      error: 'paymentId and txid required',
-      // Renvoyer ce qu'on a reçu pour diagnostic
-      received: { paymentId: !!paymentId, txid: !!txid },
-    });
+  if (payment.status.developer_approved !== true) return fail(res, 409, 'NOT_APPROVED');
+  if (!payment.transaction) return fail(res, 409, 'NOT_VERIFIED');
+  if (payment.transaction.txid !== txid) return fail(res, 409, 'TXID_MISMATCH');
+  // Vérification blockchain attestée par Pi
+  if (payment.transaction.verified !== true || payment.status.transaction_verified !== true) {
+    return fail(res, 409, 'NOT_VERIFIED');
   }
 
-  // ── 1. Idempotency : déjà activé ? ────────────────────────────────────────
-  const alreadyDone = await isAlreadyActivated(paymentId);
-  if (alreadyDone) {
-    console.log(`[pi-complete] payment ${paymentId} already activated — skipping`);
-    return res.status(200).json({ ok: true, paymentId, txid, idempotent: true });
-  }
-
-  // ── 2. Completion Pi Network ───────────────────────────────────────────────
-  let piData;
+  const done = payment.status.developer_completed === true;
   try {
-    piData = await completeWithPi(paymentId, txid);
+    // Réserve le txid avant la finalisation (anti-rejeu)
+    await record(who, payment, done ? 'completed' : 'completing', txid);
   } catch (e) {
-    console.error('[pi-complete] Pi complete error:', e.message);
-    // Mettre à jour le statut pour traçabilité (la blockchain a peut-être validé)
-    await updateTransaction(paymentId, {
-      status:  'pi_complete_error',
-      error:   e.message,
-      txid,
-      piUserId: piUserId || null,
-      plan:     plan     || null,
-      updatedAt: FieldValue.serverTimestamp(),
-    });
-    return res.status(200).json({
-      ok:        false,
-      warning:   'Pi Network completion failed',
-      error:     e.message,
-      // Données de preuve pour l'utilisateur
-      paymentId,
-      txid,
-      piUserId:  piUserId  || null,
-      plan:      plan      || null,
-      message:   'Contacte le support avec ces informations si tu as été débité.',
-    });
+    return e.message === 'CONFLICT' ? fail(res, 409, 'CONFLICT') : fail(res, 503, 'STORAGE_UNAVAILABLE');
   }
 
-  // ── 3. Marquer transaction comme "pi_completed" ───────────────────────────
-  await updateTransaction(paymentId, {
-    status:      'pi_completed',
-    txid,
-    piUserId:    piUserId   || null,
-    plan:        plan       || null,
-    piUsername:  piUsername || null,
-    completedAt: FieldValue.serverTimestamp(),
-    updatedAt:   FieldValue.serverTimestamp(),
-    error:       null,
-  });
-
-  // ── 4. Activation Premium (si applicable) ─────────────────────────────────
-  const isPremiumPayment = plan && piUserId && (plan === 'monthly' || plan === 'annual');
-  let premiumResult = null;
-
-  if (isPremiumPayment) {
-    premiumResult = await activatePremiumWithRetry(piUserId, plan, paymentId, txid, piUsername);
-
-    if (premiumResult.success) {
-      // ✅ Succès — marquer comme activé
-      await updateTransaction(paymentId, {
-        status:      'activated',
-        attempts:    premiumResult.attempts,
-        activatedAt: FieldValue.serverTimestamp(),
-        updatedAt:   FieldValue.serverTimestamp(),
-        error:       null,
-      });
-    } else {
-      // ❌ Échec après 3 tentatives — statut "paid_not_activated" pour la réparation
-      await updateTransaction(paymentId, {
-        status:    'paid_not_activated',
-        attempts:  premiumResult.attempts,
-        error:     premiumResult.error,
-        updatedAt: FieldValue.serverTimestamp(),
-      });
-
-      console.error(`[pi-complete] PAID_NOT_ACTIVATED paymentId=${paymentId} piUserId=${piUserId} plan=${plan}`);
-
-      // Alerte email admin
-      sendAlert('payment_failed', { paymentId, piUserId, plan, attempts: premiumResult.attempts }).catch(() => {});
-
-      // Répondre 200 avec toutes les infos de preuve — le paiement Pi est confirmé
-      return res.status(200).json({
-        ok:           false,
-        warning:      'Payment confirmed on blockchain but Premium activation failed',
-        paymentId,
-        txid,
-        piUserId,
-        plan,
-        attempts:     premiumResult.attempts,
-        error:        premiumResult.error,
-        message:      'Ton paiement est confirmé. Le Premium sera activé dans les prochaines minutes ou contacte le support.',
-      });
-    }
+  if (!done) {
+    let result = (await completePayment(ctx, paymentId, txid)).payment;
+    if (!isCompleted(result, who, payment.amount, txid)) result = (await readPayment(ctx, paymentId)).payment;
+    if (!isCompleted(result, who, payment.amount, txid)) return fail(res, 503, 'PI_UNAVAILABLE');
+    // Le don est terminé chez Pi : un échec d'écriture ne doit pas le présenter comme perdu
+    try { await record(who, payment, 'completed', txid); } catch { console.error('[donation] Statut final non enregistré'); }
   }
-
-  return res.status(200).json({
-    ok:        true,
-    paymentId,
-    txid,
-    piData,
-    premium:   premiumResult?.data || null,
-  });
+  return res.status(200).json({ ok: true, status: 'completed' });
 }
