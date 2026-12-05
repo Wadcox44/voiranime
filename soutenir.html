@@ -114,6 +114,7 @@
     .support-btn-main:disabled{opacity:0.6;animation:none;cursor:not-allowed}
     @keyframes support-glow{0%,100%{box-shadow:0 4px 24px rgba(249,115,22,0.4)}50%{box-shadow:0 4px 32px rgba(249,115,22,0.7),0 0 0 5px rgba(249,115,22,0.1)}}
     .support-btn-note{text-align:center;font-size:0.72rem;color:var(--muted)}
+    .support-btn-note[data-i18n="don.note"]{color:var(--text2)}
 
     .pay-status{
       display:flex;align-items:center;gap:12px;
@@ -254,6 +255,7 @@
         </svg>
         <span id="payBtnLabel">Envoyer 2 Pi via Pi Wallet</span>
       </button>
+      <p class="support-btn-note" data-i18n="don.note">Don volontaire, sans contrepartie.</p>
       <p class="support-btn-note">Paiement sécurisé via Pi Browser</p>
 
       <div class="pay-status hidden" id="payStatus">
@@ -288,10 +290,17 @@
 <script>
 // Don volontaire en Pi : aucun avantage en échange. Le serveur revérifie tout auprès de Pi.
 const MIN_PI = 0.01, MAX_PI = 1000000;   // mêmes bornes que api/_donation.js
-let selectedAmount = 2, piReady = false, paying = false, confirming = false;
-// Session Pi de la page : jeton en mémoire, tentative en cours, paiements incomplets déjà traités
-let piToken = null, attempt = null, recovering = false, handled = new Set(), waiting = null;
-
+let selectedAmount = 2, piReady = false, paying = false;
+// Jeton de l'identité autorisée par la tentative courante (en mémoire seulement), tentative en cours,
+// paiements à reprendre et finalisations en cours, tous par identifiant
+let piToken = null, attempt = null, recovering = false;
+const waiting = new Map(), completing = new Map();
+// Délais au-delà desquels la page redevient utilisable sans rien conclure ni relancer
+const AUTH_WAIT_MS = 30000, CREATE_WAIT_MS = 30000;
+// Dons envoyés mais non confirmés (identifiant et txid seulement) : à revérifier avant tout nouveau
+// paiement ; survivent à un rechargement. Une entrée n'est retirée qu'une fois confirmée.
+const OPEN_KEY = 'va_don_open';
+let openMemory = null;
 function tr(key, params) { return window.t(key, params); }
 function validAmount(v) { return Number.isFinite(v) && v >= MIN_PI && v <= MAX_PI && Math.round(v * 100) / 100 === v; }
 function setLabel(text) { document.getElementById('payBtnLabel').textContent = text; }
@@ -300,9 +309,26 @@ function lock(on) {
   paying = on;
   document.querySelectorAll('#payBtnDon, #customAmount, .amount-btn').forEach(function(el) { el.disabled = on; });
 }
-function amountChanged() {
-  if (confirming) { confirming = false; document.getElementById('payStatus').classList.add('hidden'); }
-  amountLabel();
+function openDonations() {
+  if (!openMemory) {
+    openMemory = new Map();
+    try { JSON.parse(sessionStorage.getItem(OPEN_KEY)).forEach(function(e) { openMemory.set(e[0], e[1]); }); } catch(e) {}
+  }
+  return openMemory;
+}
+function saveOpen() {
+  try { sessionStorage.setItem(OPEN_KEY, JSON.stringify([...openDonations()])); } catch(e) {}
+}
+
+// Une seule finalisation à la fois par paiement, partagée entre les rappels et la reprise
+function finalize(pid, txid, token) {
+  if (!completing.has(pid)) {
+    openDonations().set(pid, txid); saveOpen();
+    completing.set(pid, server('/api/pi-complete', token, { paymentId: pid, txid: txid })
+      .then(function() { openDonations().delete(pid); saveOpen(); waiting.delete(pid); })
+      .finally(function() { completing.delete(pid); }));
+  }
+  return completing.get(pid);
 }
 
 window.addEventListener('load', function() {
@@ -313,7 +339,7 @@ window.addEventListener('load', function() {
       btn.classList.add('selected');
       selectedAmount = parseFloat(btn.getAttribute('data-amount'));
       document.getElementById('customAmount').value = '';
-      amountChanged();
+      amountLabel();
     };
   });
   var ci = document.getElementById('customAmount');
@@ -327,7 +353,7 @@ window.addEventListener('load', function() {
       // Écriture décimale simple, 2 décimales au plus : aucun arrondi silencieux
       selectedAmount = /^\d+(\.\d{1,2})?$/.test(this.value) ? Number(this.value) : NaN;
     }
-    amountChanged();
+    amountLabel();
   };
   window.VA_ENV.resolvePi().then(function() {
     if (window.VA_ENV.donations && typeof window.Pi !== 'undefined') {
@@ -344,65 +370,82 @@ function initiatePiPayment() {
   }
   if (!piReady) { log(tr('don.piBrowser'), 'warn'); return; }
   if (!validAmount(selectedAmount)) { log(tr('don.invalid'), 'warn'); return; }
-
-  // Premier appui : information et consentement ; rien n'est demandé à Pi
-  if (!confirming) {
-    confirming = true;
-    setLabel(tr('don.confirmBtn', { amount: selectedAmount }));
-    log(tr('don.confirm', { amount: selectedAmount }), 'info');
-    return;
-  }
-  confirming = false;
+  // Un seul appui : montant et destinataire sont confirmés dans Pi Wallet avant toute signature
   donate(selectedAmount);
 }
 
 async function donate(amount) {
-  lock(true);
+  lock(true);   // avant tout await : un double appui ne crée rien de plus
   amountLabel();
   document.getElementById('supportMerci').style.display = 'none';
   log(tr('don.auth'), 'info');
-  const me = attempt = { submitted: false, settled: false };
-  piToken = null; handled = new Set(); waiting = null;
+  const me = attempt = { submitted: false, settled: false, expired: false, token: null };
+  piToken = null;   // aucune reprise avec le jeton d'une autorisation précédente
 
+  const slow = setTimeout(function() {
+    if (me !== attempt || recovering) return;
+    me.expired = true; me.settled = true;
+    end(tr('don.authSlow'), 'warn');
+  }, AUTH_WAIT_MS);
   try {
     const auth = await Pi.authenticate(['payments', 'username'], onIncomplete);
-    piToken = auth.accessToken;
-  } catch (e) { return end(tr('don.authError'), 'error'); }
+    if (me !== attempt) return;   // résolution d'une tentative abandonnée : rien n'est écrit
+    piToken = me.token = auth.accessToken;
+  } catch (e) {
+    if (me === attempt && !me.expired) end(tr('don.authError'), 'error');
+    return;
+  } finally { clearTimeout(slow); }
 
-  // Paiement interrompu signalé pendant l'autorisation : le reprendre, sans en créer un autre
-  if (waiting) return recover(waiting);
-  if (recovering || me !== attempt) return;
+  // Don non confirmé ou paiement incomplet : le reprendre, sans en créer un autre
+  openDonations().forEach(function(txid, id) { waiting.set(id, { identifier: id, transaction: { txid: txid } }); });
+  if (waiting.size) return recover();
+  if (recovering) return;
+  // Autorisation arrivée trop tard : jamais de paiement sans nouvel appui
+  if (me.expired) return log(tr('don.authLate'), 'info');
 
-  // Les rappels d'une tentative abandonnée ou terminée sont ignorés
   const live = function() { return me === attempt && !me.settled && !recovering; };
   log(tr('don.creating'), 'info');
+  let silent = null;
+  const heard = function() { clearTimeout(silent); };
   try {
     Pi.createPayment(
       { amount: amount, memo: 'Don VoirAnime (' + amount + ' Pi)', metadata: { app:'voiranime', type:'donation' } },
       {
         onReadyForServerApproval: function(pid) {
-          if (me !== attempt || recovering) return;
+          heard();
+          // Tentative abandonnée, expirée ou terminée : ne jamais l'approuver
+          if (!live() || me.submitted) return;
           log(tr('don.approving'), 'info');
-          server('/api/pi-approve', piToken, { paymentId: pid })
+          server('/api/pi-approve', me.token, { paymentId: pid })
             .then(function() { if (live() && !me.submitted) log(tr('don.sign'), 'info'); })
             .catch(function(e) {
               if (live() && !me.submitted) { me.settled = true; end(tr(e.refused ? 'don.error' : 'don.pending'), e.refused ? 'error' : 'warn'); }
             });
         },
-        onReadyForServerCompletion: function(pid, txid) {
-          if (me !== attempt || recovering || me.submitted) return;
-          me.submitted = true; me.settled = false;
-          lock(true);
-          log(tr('don.completing'), 'info');
-          server('/api/pi-complete', piToken, { paymentId: pid, txid: txid })
-            .then(function() { if (me === attempt) done(); })
-            .catch(function() { if (me === attempt) { me.settled = true; end(tr('don.pending'), 'warn'); } });
-        },
-        onCancel: function() { if (live() && !me.submitted) { me.settled = true; end(tr('don.cancel'), 'info'); } },
-        onError:  function() { failed(me); }
+        onReadyForServerCompletion: function(pid, txid) { heard(); complete(me, pid, txid); },
+        onCancel: function() { heard(); if (live() && !me.submitted) { me.settled = true; end(tr('don.cancel'), 'info'); } },
+        onError:  function() { heard(); failed(me); }
       }
     );
+    silent = setTimeout(function() {
+      if (live() && !me.submitted) { me.settled = true; end(tr('don.silent'), 'warn'); }
+    }, CREATE_WAIT_MS);
   } catch (e) { failed(me); }
+}
+
+// Transaction signée : toujours la finaliser, avec le jeton de sa propre tentative
+async function complete(me, pid, txid) {
+  const current = me === attempt && !recovering;
+  if (completing.has(pid)) return;
+  const sent = finalize(pid, txid, me.token);
+  if (current) { me.submitted = true; me.settled = false; lock(true); log(tr('don.completing'), 'info'); }
+  try {
+    await sent;
+    if (current && me === attempt) done();
+    else if (!paying) log(tr('don.recovered'), 'success');
+  } catch (e) {
+    if (current && me === attempt) { me.settled = true; end(tr('don.pending'), 'warn'); }
+  }
 }
 
 // Le SDK peut signaler l'erreur AVANT le paiement incomplet : attendre avant d'annoncer un échec
@@ -414,30 +457,33 @@ function failed(me) {
   }, 1500);
 }
 
-// Appelé par le SDK à l'autorisation ou pendant createPayment, parfois plusieurs fois
+// Appelé par le SDK à l'autorisation ou pendant createPayment, parfois plusieurs fois et parfois tard
 function onIncomplete(p) {
-  if (!p || !p.identifier || handled.has(p.identifier)) return;
-  handled.add(p.identifier);
-  if (!piToken) { waiting = p; return; }
-  recover(p);
+  if (!p || !p.identifier) return;
+  waiting.set(p.identifier, p);
+  if (piToken) recover();
 }
 
-async function recover(p) {
-  if (recovering || (attempt && attempt.submitted && !attempt.settled)) return;
+async function recover() {
+  // Une finalisation en cours garde la priorité ; la file est reprise au prochain appui
+  if (recovering || !waiting.size || (attempt && attempt.submitted && !attempt.settled)) return;
   recovering = true;
-  waiting = null;
   attempt = null;
-  confirming = false;
   lock(true);
   amountLabel();
-  const txid = p.transaction && p.transaction.txid;
-  let key = 'don.open', level = 'warn';
-  if (txid) {
-    log(tr('don.completing'), 'info');
-    try {
-      await server('/api/pi-complete', piToken, { paymentId: p.identifier, txid: txid });
-      key = 'don.recovered'; level = 'success';
-    } catch (e) { key = e.refused ? 'don.open' : 'don.pending'; }
+  let key = null, level = 'success';
+  for (const [id, p] of waiting) {   // la file peut grossir pendant la reprise ; un identifiant n'y est qu'une fois
+    const txid = p.transaction && p.transaction.txid;
+    let result = 'don.open';
+    if (txid) {
+      log(tr('don.completing'), 'info');
+      try {
+        await finalize(id, txid, piToken);
+        result = 'don.recovered';
+      } catch (e) { result = e.refused ? 'don.open' : 'don.pending'; }   // reste dans la file
+    }
+    waiting.delete(id);
+    if (result !== 'don.recovered') { key = result; level = 'warn'; } else if (!key) key = result;
   }
   recovering = false;
   end(tr(key), level);
