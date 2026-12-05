@@ -3,7 +3,7 @@
 // Données publiques uniquement : aucune donnée utilisateur n'est lue ni mise en cache.
 
 import { applyCors } from './_http.js';
-import { providerGet, normalizePath, ProviderError } from './_animeProvider.js';
+import { providerGet, normalizePath, ProviderError, isStale } from './_animeProvider.js';
 
 // Garde anti-abus en mémoire (par instance, non persistée) : la route ne sert que VoirAnime.
 const hits = new Map();
@@ -46,9 +46,9 @@ export default async function handler(req, res) {
   if (!route) return res.status(400).json({ error: 'Invalid path' });
 
   try {
-    const data = await providerGet(path);
+    const data = await providerGet(path, { stale: true });
     // Personnages : jamais au CDN, le classement du titre est revérifié à chaque demande
-    if (!/\/characters(\?|$)/.test(route.key)) res.setHeader('Cache-Control', `public, max-age=0, s-maxage=${cdnSeconds(route.key)}, stale-while-revalidate=3600`);
+    if (!isStale(data) && !/\/characters(\?|$)/.test(route.key)) res.setHeader('Cache-Control', `public, max-age=0, s-maxage=${cdnSeconds(route.key)}, stale-while-revalidate=3600`);
     return res.json(data);
   } catch (e) {
     const status = e instanceof ProviderError ? e.status : 502;

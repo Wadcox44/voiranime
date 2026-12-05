@@ -1,7 +1,10 @@
 // api/_animeProvider.js — seul point d'accès serveur au fournisseur de données anime (Tenrai v1,
 // schéma compatible Jikan v4). Préfixe "_" : pas une fonction Vercel.
 // Hôte fixe, routes et paramètres en liste blanche, délai/taille/reprises bornés.
-// Cache, dédoublonnage et cadence sont en mémoire : propres à chaque instance, non partagés.
+// Cache, dédoublonnage et cadence sont en mémoire, propres à chaque instance. Un cache partagé
+// facultatif (_sharedCache.js) peut éviter des appels ; il ne partage pas la cadence.
+
+import { sharedGet, sharedSet, active as sharedActive } from './_sharedCache.js';
 
 const BASE = 'https://api.tenrai.org/v1';
 
@@ -214,18 +217,87 @@ async function request(key) {
 // d'abord. Titre exclu, introuvable ou vérification impossible : rien n'est servi.
 const CHILD = /^\/anime\/(\d+)\/(characters|recommendations)(\?|$)/;
 
-async function checkParent(id) {
-  const parent = await providerGet(`/anime/${id}/full`);
+async function checkParent(id, options) {
+  const parent = await providerGet(`/anime/${id}/full`, options);
   if (parent?.data?.mal_id !== Number(id)) throw new ProviderError(502, 'unverified');
+  return parent;
 }
 
-export async function providerGet(path) {
+// Réponses tirées d'une copie ancienne parce que le fournisseur a échoué : à ne pas mettre en cache
+const staleData = new WeakSet();
+export const isStale = (data) => staleData.has(data);
+const markStale = (data) => { const copy = { ...data }; staleData.add(copy); return copy; };
+
+// Nettoyage et filtre, appliqués aussi à ce qui revient du cache partagé
+function clean(raw, list) {
+  const data = sanitize(raw);
+  if (list && Array.isArray(data.data)) data.data = data.data.filter((a) => !isExplicit(a));
+  else if (isExplicit(data.data)) return null;
+  return data;
+}
+
+function remember(key, data, ts) {
+  cache.delete(key);
+  cache.set(key, { data, ts });
+  if (cache.size > MAX_ENTRIES) cache.delete(cache.keys().next().value);
+  return data;
+}
+
+const FICHE = /^\/anime\/(\d+)(\/full)?\?/;
+// Seules les données d'un titre précis peuvent servir de secours : une liste ou des
+// recommandations anciennes pourraient contenir un titre reclassé depuis.
+const BACKUP = /^\/anime\/\d+((\/full)?\?|\/characters$)/;
+
+function valid(value, key, list) {
+  if (value === null) return true;
+  const data = value?.data;
+  if (list) return Array.isArray(data);
+  const fiche = FICHE.exec(key);
+  if (fiche) return data?.mal_id === Number(fiche[1]);
+  return !!data && typeof data === 'object';
+}
+
+// Titre exclu ou retiré : remplacer toutes les copies partagées de ce titre
+async function forget(id) {
+  if (!sharedActive()) return;
+  const keys = [`/anime/${id}?sfw=true`, `/anime/${id}/full?sfw=true`, `/anime/${id}/characters`, `/anime/${id}/recommendations?sfw=true`];
+  for (const k of keys) remember(k, null, Date.now());
+  await Promise.all(keys.map((k) => sharedSet(k, null)));
+}
+
+// Cache partagé facultatif, puis fournisseur
+async function load(key, list) {
+  let shared = await sharedGet(key);
+  if (shared && !valid(shared.value, key, list)) shared = null;
+  const copy = shared && (shared.value === null ? null : clean(shared.value, list));
+  if (shared && Date.now() - shared.ts < TTL_MS) return remember(key, copy, shared.ts);
+  try {
+    const data = clean(await request(key), list);
+    const fiche = FICHE.exec(key);
+    if (data === null && fiche) await forget(fiche[1]);
+    else await sharedSet(key, data);
+    return remember(key, data, Date.now());
+  } catch (e) {
+    const fiche = FICHE.exec(key);
+    if (e.status === 404 && fiche) await forget(fiche[1]);
+    if (copy && BACKUP.test(key) && (e.status === 429 || e.status === 502)) e.stale = copy;
+    throw e;
+  }
+}
+
+// stale : accepter une copie ancienne (6 h au plus) si le fournisseur répond 429 ou en erreur
+export async function providerGet(path, options = {}) {
   const route = normalizePath(path);
   if (!route) throw new ProviderError(400, 'invalid path');
   const { key, list } = route;
   const child = CHILD.exec(key);
-  if (child) await checkParent(child[1]);
+  if (!child) return read(key, list, options);
+  const parent = await checkParent(child[1], options);
+  const data = await read(key, list, options);
+  return isStale(parent) && !isStale(data) ? markStale(data) : data;
+}
 
+async function read(key, list, options) {
   // Un contenu exclu est mémorisé (data null) pour ne pas rappeler le fournisseur.
   const guard = (data) => {
     if (data === null) throw new ProviderError(404, 'excluded');
@@ -234,19 +306,15 @@ export async function providerGet(path) {
 
   const hit = cache.get(key);
   if (hit && Date.now() - hit.ts < TTL_MS) return guard(hit.data);
-  if (inFlight.has(key)) return inFlight.get(key).then(guard);
+  const fallback = (e) => {
+    if (options.stale && e.stale) return markStale(e.stale);
+    throw e;
+  };
+  if (inFlight.has(key)) return inFlight.get(key).then(guard, fallback);
   if (inFlight.size >= MAX_PENDING) throw new ProviderError(429, 'busy', 2);
 
-  const task = request(key).then((raw) => {
-    let data = sanitize(raw);
-    if (list && Array.isArray(data.data)) data.data = data.data.filter((a) => !isExplicit(a));
-    else if (isExplicit(data.data)) data = null;
-    cache.delete(key);
-    cache.set(key, { data, ts: Date.now() });
-    if (cache.size > MAX_ENTRIES) cache.delete(cache.keys().next().value);
-    return data;
-  }).finally(() => inFlight.delete(key));
+  const task = load(key, list).finally(() => inFlight.delete(key));
 
   inFlight.set(key, task);
-  return task.then(guard);
+  return task.then(guard, fallback);
 }
