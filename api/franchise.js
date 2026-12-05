@@ -98,7 +98,49 @@ async function buildFranchise(rootId) {
   return { franchise: result, partial };
 }
 
+// Mémoire par instance (en plus du cache Firestore) et regroupement des demandes simultanées.
+const MEMORY_TTL = 60 * 60 * 1000;
+const MEMORY_MAX = 200;
+const memory = new Map();
+const pending = new Map();
+// Résultat complet seulement : public et identique pour tous les visiteurs
+const CDN_CACHE = 'public, max-age=0, s-maxage=3600, stale-while-revalidate=3600';
+
+function remember(id, franchise) {
+  memory.delete(id);
+  memory.set(id, { franchise, ts: Date.now() });
+  if (memory.size > MEMORY_MAX) memory.delete(memory.keys().next().value);
+}
+
+function send(res, franchise, source) {
+  res.setHeader('X-Cache', source);
+  if (isExplicit(franchise.main)) return res.status(404).json({ error: 'not found' });
+  res.setHeader('Cache-Control', CDN_CACHE);
+  return res.status(200).json(filterFranchise(franchise));
+}
+
+// Cache Firestore (7 jours), sinon construction auprès du fournisseur
+async function lookup(id) {
+  try {
+    const snap = await db.collection('franchise_cache').doc(String(id)).get();
+    if (snap.exists) {
+      const { franchise, cachedAt } = snap.data();
+      if (Date.now() - cachedAt.toMillis() < CACHE_TTL) return { franchise, source: 'HIT' };
+    }
+  } catch (e) { console.warn('Cache read:', e.message); }
+
+  const { franchise, partial } = await buildFranchise(id);
+  try {
+    if (!partial)
+    await db.collection('franchise_cache').doc(String(id)).set({
+      franchise, cachedAt: new Date(), animeId: id,
+    });
+  } catch (e) { console.warn('Cache write:', e.message); }
+  return { franchise, partial, source: 'MISS' };
+}
+
 export default async function handler(req, res) {
+  res.setHeader('Cache-Control', 'no-store');
   if (applyCors(req, res, 'GET')) return;
 
   if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed' });
@@ -109,28 +151,22 @@ export default async function handler(req, res) {
   if (!requireService(res, 'data')) return;
   db = getFirestore();
 
-  try {
-    const snap = await db.collection('franchise_cache').doc(String(id)).get();
-    if (snap.exists) {
-      const { franchise, cachedAt } = snap.data();
-      if (Date.now() - cachedAt.toMillis() < CACHE_TTL) {
-        res.setHeader('X-Cache', 'HIT');
-        if (isExplicit(franchise.main)) return res.status(404).json({ error: 'not found' });
-        return res.status(200).json(filterFranchise(franchise));
-      }
-    }
-  } catch (e) { console.warn('Cache read:', e.message); }
+  const hit = memory.get(id);
+  if (hit && Date.now() - hit.ts < MEMORY_TTL) return send(res, hit.franchise, 'MEMORY');
 
   try {
-    const { franchise, partial } = await buildFranchise(id);
-    try {
-      if (!partial)
-      await db.collection('franchise_cache').doc(String(id)).set({
-        franchise, cachedAt: new Date(), animeId: id,
-      });
-    } catch (e) { console.warn('Cache write:', e.message); }
-    res.setHeader('X-Cache', 'MISS');
-    return res.status(200).json(franchise);
+    let task = pending.get(id);
+    if (!task) {
+      task = lookup(id).finally(() => pending.delete(id));
+      pending.set(id, task);
+    }
+    const { franchise, partial, source } = await task;
+    if (partial) {   // résultat incomplet : jamais mis en cache
+      res.setHeader('X-Cache', source);
+      return res.status(200).json(franchise);
+    }
+    remember(id, franchise);
+    return send(res, franchise, source);
   } catch (e) {
     console.error('Build error:', e.message);
     if (e.status === 404) return res.status(404).json({ error: 'not found' });

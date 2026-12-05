@@ -7293,3 +7293,13 @@ html:not(.va-no-donations) .va-donations-off { display: none; }
   .duel-winner-info { flex: 1 1 160px; min-width: 0; }
   .duel-btn-detail { margin-left: auto; }
 }
+
+/* Accueil : bouton « Charger la suite » */
+.va-more { display: flex; justify-content: center; padding: 22px 16px 26px; }
+.va-more[hidden] { display: none; }
+.va-more-btn { min-height: 44px; padding: 10px 28px; border-radius: 24px; font: inherit; font-size: 0.85rem; font-weight: 700; color: var(--text); background: var(--b1); border: 1px solid var(--violet); cursor: pointer; transition: background 0.2s; }
+.va-more-btn:hover { background: var(--b2); }
+.va-more-btn:focus-visible { outline: 2px solid var(--violet); outline-offset: 3px; }
+#moreSections:focus { outline: none; }
+#moreSections > .content-section:last-of-type { padding-bottom: 16px !important; }
+.va-retry { margin-left: 10px; padding: 6px 14px; border-radius: 18px; border: 1px solid var(--b3); background: var(--b1); color: var(--text); font: inherit; cursor: pointer; }

@@ -74,6 +74,13 @@
     });
   }
 
+  // Contexte si la page est affichée par un retour (bouton Retour ou historique), sinon null.
+  function returning() {
+    const c = read();
+    const type = performance.getEntriesByType('navigation')[0]?.type;
+    return c && c.url === here() && (c.back || type === 'back_forward') ? c : null;
+  }
+
   function addBackButton() {
     const ctx = detailContext();
     const btn = document.createElement('button');
@@ -107,5 +114,5 @@
   window.addEventListener('pagehide', save);
   if (DETAIL.test(location.pathname)) document.addEventListener('DOMContentLoaded', addBackButton);
 
-  window.VA_NAV = Object.freeze({ save, restore, setScroller: (fn) => { scroller = fn; } });
+  window.VA_NAV = Object.freeze({ save, restore, returning, setScroller: (fn) => { scroller = fn; } });
 })();

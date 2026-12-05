@@ -1,4 +1,5 @@
 {
+  "home.load_more": ["Charger la suite", "Load more", "Cargar más", "Mehr laden"],
   "anime.sound_on": ["Activer le son", "Enable sound", "Activar sonido", "Ton aktivieren"],
   "anime.sound_off": ["Désactiver le son", "Disable sound", "Desactivar sonido", "Ton deaktivieren"],
   "anime.fav_added": ["❤ {0} ajouté aux favoris", "❤ {0} added to favorites", "❤ {0} añadido a favoritos", "❤ {0} zu Favoriten hinzugefügt"],

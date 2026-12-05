@@ -68,4 +68,16 @@
   }
 
   window.VA_DATA = Object.freeze({ get });
+
+  // Charge une section seulement quand elle approche de l'écran (une seule fois).
+  // Sans IntersectionObserver : chargement immédiat, comme avant.
+  window.VA_NEAR = (element, load, margin = 600) => {
+    if (!element || !('IntersectionObserver' in window)) return void load();
+    const observer = new IntersectionObserver((entries) => {
+      if (!entries.some((e) => e.isIntersecting)) return;
+      observer.disconnect();
+      load();
+    }, { rootMargin: margin + 'px 0px' });
+    observer.observe(element);
+  };
 })();

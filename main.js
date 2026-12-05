@@ -703,7 +703,14 @@ async function loadSection(endpointPath, carouselId, skeletonId, count = 8, opts
     renderCarousel(carouselId, animes, opts);
   } catch (e) {
     const c = el(`carousel-${carouselId}`);
-    if (c) c.innerHTML = `<p style="color:var(--muted);padding:20px;font-size:0.85rem;">${t('section.error')}</p>`;
+    if (c) {
+      c.innerHTML = `<p style="color:var(--muted);padding:20px;font-size:0.85rem;">${t('section.error')}<button type="button" class="va-retry">${t('lib.retry')}</button></p>`;
+      c.querySelector('.va-retry').addEventListener('click', () => {
+        c.innerHTML = '';
+        buildSkeletons(c, count);
+        loadSection(endpointPath, carouselId, skeletonId, count, opts);
+      }, { once: true });
+    }
     console.error(`Section ${carouselId}:`, e);
   }
 }
@@ -1129,6 +1136,54 @@ async function loadForYou() {
   if (premiumBadge) premiumBadge.style.display = isPremium ? 'none' : 'inline-flex';
 }
 
+/* Films, séries, OVA, ONA : aucun appel avant le clic. Au retour d'une fiche, l'état et la
+   position sont repris. */
+const MORE_KEY = 'va_home_more';
+function initLoadMore(load) {
+  const wrap = el('loadMoreWrap'), button = el('loadMoreBtn'), more = el('moreSections');
+  if (!wrap || !button || !more) return;
+  const back = window.VA_NAV.returning();
+  let opened = false;
+  const open = () => {
+    if (opened) return;
+    opened = true;
+    button.setAttribute('aria-expanded', 'true');
+    wrap.hidden = true;
+    more.hidden = false;
+    load();
+  };
+  let wasOpen = false;
+  try {
+    wasOpen = sessionStorage.getItem(MORE_KEY) === '1';
+    if (!back) sessionStorage.removeItem(MORE_KEY);
+  } catch (_) {}
+  if (back && wasOpen) open();
+  button.addEventListener('click', () => {
+    try { sessionStorage.setItem(MORE_KEY, '1'); } catch (_) {}
+    open();
+    more.focus({ preventScroll: true });
+  });
+  // La recherche restaure elle-même sa position
+  if (back && !new URLSearchParams(location.search).get('q')) holdScroll(Number(back.y) || 0);
+}
+
+// Replace la page à la position quittée pendant que le contenu s'affiche ; s'arrête dès que
+// la personne agit.
+function holdScroll(y) {
+  if (!y) return;
+  const go = () => window.scrollTo({ top: y, behavior: 'instant' });
+  const observer = window.ResizeObserver ? new ResizeObserver(go) : null;
+  const events = ['wheel', 'touchstart', 'pointerdown', 'keydown'];
+  const stop = () => {
+    observer?.disconnect();
+    events.forEach((name) => window.removeEventListener(name, stop));
+  };
+  events.forEach((name) => window.addEventListener(name, stop, { passive: true }));
+  observer?.observe(document.body);
+  requestAnimationFrame(go);
+  setTimeout(stop, 4000);
+}
+
 async function init() {
   initNavbar();
   initSearch();
@@ -1141,13 +1196,23 @@ async function init() {
   loadAnimeDuJour();
   loadForYou();
 
-  await loadSection('/top/anime?filter=bypopularity&limit=20', 'popular', 'skel-popular', 10, { showRank: true });
-  await loadSection('/top/anime?limit=20',                     'top',     'skel-top',     10);
-  await loadSection('/top/anime?filter=airing&limit=20',       'airing',  'skel-airing',  10);
-  await loadSection('/top/anime?type=movie&limit=20',          'movies',  'skel-movies',  10);
-  await loadSection('/top/anime?type=tv&limit=20',             'series',  'skel-series',  10);
-  await loadSection('/top/anime?type=ova&limit=20',            'ova',     'skel-ova',     10);
-  await loadSection('/top/anime?type=ona&limit=20',            'ona',     'skel-ona',     10);
+  // Chaque rangée est demandée à l'approche ; son squelette garde la place.
+  const rows = (list) => list.forEach(([path, id, skeleton, opts]) => {
+    const holder = el(skeleton)?.parentElement;
+    if (holder) buildSkeletons(holder, 10);
+    window.VA_NEAR(holder?.closest('section'), () => loadSection(path, id, skeleton, 10, opts));
+  });
+  rows([
+    ['/top/anime?filter=bypopularity&limit=20', 'popular', 'skel-popular', { showRank: true }],
+    ['/top/anime?limit=20',               'top',    'skel-top'],
+    ['/top/anime?filter=airing&limit=20', 'airing', 'skel-airing'],
+  ]);
+  initLoadMore(() => rows([
+    ['/top/anime?type=movie&limit=20',    'movies', 'skel-movies'],
+    ['/top/anime?type=tv&limit=20',       'series', 'skel-series'],
+    ['/top/anime?type=ova&limit=20',      'ova',    'skel-ova'],
+    ['/top/anime?type=ona&limit=20',      'ona',    'skel-ona'],
+  ]));
 
   loadTrending();
 }

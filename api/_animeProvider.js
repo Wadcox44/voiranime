@@ -53,7 +53,9 @@ const ROUTES = [
   { re: /^\/seasons\/now$/, list: true, params: { ...PAGING, sfw: SFW } },
   { re: /^\/anime\/[1-9]\d{0,6}(\/(full|recommendations))?$/, sfw: true, params: {} },
   { re: /^\/anime\/[1-9]\d{0,6}\/characters$/, params: {} },
-  { re: /^\/characters\/[1-9]\d{0,6}\/pictures$/, params: {} },
+  // Images de personnages : seulement les avatars proposés par profile.html (un identifiant libre
+  // permettrait d'atteindre un personnage d'un titre exclu).
+  { re: /^\/characters\/(1|3|5|11|17|30|40|62|71|80|246|36828|64495|96947|146156|158219|163921|282295|350229|430707)\/pictures$/, params: {} },
 ];
 
 // Retourne { key, list } ou null. La clé est canonique (paramètres triés, sfw imposé sur les listes).
@@ -208,10 +210,21 @@ async function request(key) {
   }
 }
 
+// Personnages et recommandations n'ont pas de classification : le titre parent est vérifié
+// d'abord. Titre exclu, introuvable ou vérification impossible : rien n'est servi.
+const CHILD = /^\/anime\/(\d+)\/(characters|recommendations)(\?|$)/;
+
+async function checkParent(id) {
+  const parent = await providerGet(`/anime/${id}/full`);
+  if (parent?.data?.mal_id !== Number(id)) throw new ProviderError(502, 'unverified');
+}
+
 export async function providerGet(path) {
   const route = normalizePath(path);
   if (!route) throw new ProviderError(400, 'invalid path');
   const { key, list } = route;
+  const child = CHILD.exec(key);
+  if (child) await checkParent(child[1]);
 
   // Un contenu exclu est mémorisé (data null) pour ne pas rappeler le fournisseur.
   const guard = (data) => {

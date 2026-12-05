@@ -943,8 +943,11 @@ async function init() {
       })(),
     });
     hidePageLoader();
-    loadFranchise(animeId);
-    loadRecommendations(animeId, data.data);
+    // Franchise et recommandations : demandées à l'approche. Musiques et accordéons : tout de suite.
+    const franchise = el('franchiseSection');
+    if (franchise) franchise.style.display = '';
+    window.VA_NEAR(franchise, () => loadFranchise(animeId));
+    window.VA_NEAR(el('carousel-reco')?.closest('section'), () => loadRecommendations(animeId, data.data));
     loadVoixMusiques(animeId, data.data);
   } catch (e) {
     hidePageLoader();
@@ -990,6 +993,7 @@ async function loadVoixMusiques(animeId, animeData) {
 
   // ── Voix (appel séparé) ──
   renderVoixSkeleton();
+  await new Promise((resolve) => window.VA_NEAR(section, resolve));
   try {
     const res  = await jikanFetch(`/anime/${animeId}/characters`);
     renderVoix(res.data || []);

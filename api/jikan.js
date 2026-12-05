@@ -21,6 +21,15 @@ function tooMany(req) {
   return ++h.n > PER_IP_PER_MIN;
 }
 
+// Fraîcheur au CDN selon la route (données publiques, non personnalisées). La clé est l'URL
+// complète, donc chaque filtre et chaque page ont leur entrée. Les erreurs restent en no-store.
+function cdnSeconds(key) {
+  const [path, query = ''] = key.split('?');
+  if (path === '/anime') return 600;                                   // recherches et filtres
+  if (path === '/seasons/now' || query.includes('filter=airing')) return 1800;
+  return 3600;                                                         // classements, fiches
+}
+
 export default async function handler(req, res) {
   if (applyCors(req, res, 'GET')) return;
   if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed' });
@@ -33,11 +42,13 @@ export default async function handler(req, res) {
   }
   const path = req.query.path; // borné et validé par normalizePath
   if (typeof path !== 'string' || !path) return res.status(400).json({ error: 'Missing path' });
-  if (!normalizePath(path)) return res.status(400).json({ error: 'Invalid path' });
+  const route = normalizePath(path);
+  if (!route) return res.status(400).json({ error: 'Invalid path' });
 
   try {
     const data = await providerGet(path);
-    res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=600, stale-while-revalidate=3600');
+    // Personnages : jamais au CDN, le classement du titre est revérifié à chaque demande
+    if (!/\/characters(\?|$)/.test(route.key)) res.setHeader('Cache-Control', `public, max-age=0, s-maxage=${cdnSeconds(route.key)}, stale-while-revalidate=3600`);
     return res.json(data);
   } catch (e) {
     const status = e instanceof ProviderError ? e.status : 502;
