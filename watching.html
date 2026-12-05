@@ -108,7 +108,7 @@
 
 <!-- Tabs -->
 <div class="watch-tabs">
-  <button class="watch-tab active-plan" data-status="planToWatch" id="tab-plan">⏳ À voir <span id="cnt-plan">0</span></button>
+  <button class="watch-tab active-plan" data-status="planToWatch" id="tab-plan" data-i18n="sub.plan">⏳ À voir <span id="cnt-plan">0</span></button>
   <button class="watch-tab" data-status="watching"    id="tab-watch">▶ En cours <span id="cnt-watch">0</span></button>
   <button class="watch-tab" data-status="completed"   id="tab-done">✓ Terminés <span id="cnt-done">0</span></button>
 </div>
@@ -117,7 +117,7 @@
 <div class="subpage-empty hidden" id="watchEmpty">
   <div class="subpage-empty-icon">🎬</div>
   <p id="watchEmptyText">Aucun anime dans cette catégorie.</p>
-  <a href="index.html" class="subpage-cta">Explorer le catalogue →</a>
+  <a href="index.html" class="subpage-cta" data-i18n="sub.explore">Explorer le catalogue →</a>
 </div>
 
 <footer class="site-footer">
@@ -186,10 +186,10 @@
       var color  = STATUS_COLORS[a.status] || '#fff';
       var label  = STATUS_LABELS[a.status] || '';
       card.innerHTML =
-        '<img src="' + imgSrc + '" alt="' + (a.title || '') + '" class="subpage-card-img" loading="lazy" ' +
+        '<img src="' + window.VASafe.img(imgSrc) + '" alt="' + window.VASafe.esc(a.title || '') + '" class="subpage-card-img" loading="lazy" ' +
              'onerror="this.src=\'https://placehold.co/130x195/0f0e1a/555?text=?\'">' +
         '<div class="subpage-card-body">' +
-          '<div class="subpage-card-title">' + (a.title || 'Anime') + '</div>' +
+          '<div class="subpage-card-title">' + window.VASafe.esc(a.title || 'Anime') + '</div>' +
           '<div style="font-size:.6rem;font-weight:700;color:' + color + ';margin-top:3px">' + label + '</div>' +
         '</div>';
       grid.appendChild(card);

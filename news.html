@@ -793,7 +793,8 @@
         <div class="news-perso-title">🔔 Alertes favoris</div>
         <div id="newsFavAlerts" class="news-perso-list"></div>
       </div>
-      <div class="news-perso-section">
+      <!-- Masqué : aucun calendrier de sorties réel n'est encore branché -->
+      <div class="news-perso-section" hidden>
         <div class="news-perso-title">📅 Calendrier des sorties</div>
         <div id="newsCalendar" class="news-calendar-grid"></div>
       </div>
@@ -895,6 +896,17 @@
     return txt.length > 160 ? txt.substring(0, 160) + '…' : txt;
   }
 
+  /* Les flux RSS sont externes : texte échappé, adresses limitées à http(s). */
+  function esc(v) {
+    return String(v == null ? '' : v).replace(/[&<>"']/g, function(c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function safeUrl(v) {
+    try { var u = new URL(String(v || '').trim()); return u.protocol === 'https:' || u.protocol === 'http:' ? u.href : ''; }
+    catch (_) { return ''; }
+  }
+
   function loadReactions() {
     try { reactions = JSON.parse(localStorage.getItem('VA_news_reactions') || '{}'); } catch (_) { reactions = {}; }
   }
@@ -924,7 +936,7 @@
     document.getElementById('spotlightTitle').textContent  = article.title || '';
     document.getElementById('spotlightExcerpt').textContent = excerpt;
     document.getElementById('spotlightDate').textContent   = timeAgo(article.pubDate);
-    spotEl.href = article.link || '#';
+    spotEl.href = safeUrl(article.link) || '#';
     spotEl._clickBound || (spotEl._clickBound=true, spotEl.addEventListener('click', function(ev){ev.stopImmediatePropagation();}));
     spotEl.addEventListener('click', function(ev) { ev.stopImmediatePropagation(); }, { once: false });
 
@@ -963,12 +975,12 @@
       var r2 = reactions[rKey2] || 0;
       var r3 = reactions[rKey3] || 0;
 
-      var thumbHtml = img
-        ? '<img class="news-card-thumb" src="' + img + '" alt="" loading="lazy" onerror="this.style.display=\'none\'">'
+      var thumbHtml = safeUrl(img)
+        ? '<img class="news-card-thumb" src="' + esc(safeUrl(img)) + '" alt="" loading="lazy" onerror="this.style.display=\'none\'">'
         : '<div class="news-card-thumb-placeholder">' + icon + '</div>';
 
       var card = document.createElement('a');
-      card.href = a.link || '#';
+      card.href = safeUrl(a.link) || '#';
       card.target = '_blank';
       card.rel = 'noopener noreferrer';
       card.className = 'news-card';
@@ -987,14 +999,14 @@
             '<span class="news-card-source">' + sourceName + '</span>' +
             badge +
           '</div>' +
-          '<div class="news-card-title">' + (a.title || '') + '</div>' +
-          (excerpt ? '<div class="news-card-excerpt">' + excerpt + '</div>' : '') +
+          '<div class="news-card-title">' + esc(a.title) + '</div>' +
+          (excerpt ? '<div class="news-card-excerpt">' + esc(excerpt) + '</div>' : '') +
           '<div class="news-card-bottom">' +
             '<span class="news-card-date">' + date + '</span>' +
             '<div class="news-card-reactions">' +
-              '<button class="news-reaction-btn' + (r1 ? ' reacted' : '') + '" data-rkey="' + rKey1 + '" data-emoji="🔥"><span class="react-emoji">🔥</span>' + (r1 || '') + '</button>' +
-              '<button class="news-reaction-btn' + (r2 ? ' reacted' : '') + '" data-rkey="' + rKey2 + '" data-emoji="😱"><span class="react-emoji">😱</span>' + (r2 || '') + '</button>' +
-              '<button class="news-reaction-btn' + (r3 ? ' reacted' : '') + '" data-rkey="' + rKey3 + '" data-emoji="❤️"><span class="react-emoji">❤️</span>' + (r3 || '') + '</button>' +
+              '<button class="news-reaction-btn' + (r1 ? ' reacted' : '') + '" data-rkey="' + esc(rKey1) + '" data-emoji="🔥"><span class="react-emoji">🔥</span>' + (r1 || '') + '</button>' +
+              '<button class="news-reaction-btn' + (r2 ? ' reacted' : '') + '" data-rkey="' + esc(rKey2) + '" data-emoji="😱"><span class="react-emoji">😱</span>' + (r2 || '') + '</button>' +
+              '<button class="news-reaction-btn' + (r3 ? ' reacted' : '') + '" data-rkey="' + esc(rKey3) + '" data-emoji="❤️"><span class="react-emoji">❤️</span>' + (r3 || '') + '</button>' +
             '</div>' +
           '</div>' +
         '</div>';
@@ -1118,8 +1130,8 @@
         feed.innerHTML =
           '<div class="news-empty">' +
             '<div class="news-empty-kaomoji">（；￣д￣）</div>' +
-            '<p>Flux RSS indisponible pour le moment.</p>' +
-            '<button class="news-retry-btn" onclick="loadGlobalNewsRetry(\'' + source + '\')">Réessayer</button>' +
+            '<p data-i18n="sub.rss_down">Flux RSS indisponible pour le moment.</p>' +
+            '<button class="news-retry-btn" onclick="loadGlobalNewsRetry(\'' + source + '\')" data-i18n="n.retry">Réessayer</button>' +
           '</div>';
       });
   }
@@ -1303,24 +1315,11 @@
     } else {
       alertsEl.innerHTML = favs.slice(0, 5).map(function(f) {
         return '<div class="news-fav-alert">' +
-          '<img src="' + (f.img || '') + '" class="news-fav-img" onerror="this.style.display=\'none\'"/>' +
-          '<div class="news-fav-info"><div class="news-fav-title">' + f.title + '</div>' +
+          '<img src="' + window.VASafe.img(f.img) + '" class="news-fav-img" onerror="this.style.display=\'none\'"/>' +
+          '<div class="news-fav-info"><div class="news-fav-title">' + esc(f.title) + '</div>' +
           '<div class="news-fav-sub">Alertes activées</div></div>' +
           '<span class="news-fav-badge">🔔</span>' +
         '</div>';
-      }).join('');
-    }
-
-    var calEl = document.getElementById('newsCalendar');
-    if (calEl) {
-      var upcoming = [
-        { date: 'Lun 19 Mai', title: 'Demon Slayer Ep.12' },
-        { date: 'Mar 20 Mai', title: 'Jujutsu Kaisen Ep.8' },
-        { date: 'Ven 23 Mai', title: 'One Piece Ep.1120' },
-        { date: 'Sam 24 Mai', title: 'Chainsaw Man Ep.5' },
-      ];
-      calEl.innerHTML = upcoming.map(function(u) {
-        return '<div class="news-cal-item"><div class="news-cal-date">' + u.date + '</div><div class="news-cal-title">' + u.title + '</div></div>';
       }).join('');
     }
   }

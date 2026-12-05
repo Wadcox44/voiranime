@@ -184,7 +184,8 @@
   <!-- Big stat -->
   <div class="eng-hero">
     <div class="eng-hours" id="engHours">0h</div>
-    <div class="eng-hours-label">de visionnage cumulé</div>
+    <div class="eng-hours-label" data-i18n="p.watchtime">de visionnage estimé</div>
+    <div class="eng-estimate" data-i18n="sub.estimate" style="font-size:.68rem;color:var(--text2);margin:6px auto 0;max-width:320px">Estimation : nombre d’épisodes × durée des animés marqués « Terminé ».</div>
     <div class="eng-equivalents" id="engEquivs"></div>
   </div>
 
@@ -244,9 +245,9 @@
     var equivEl = document.getElementById('engEquivs');
     if (equivEl && totalMins > 0) {
       var equivs = [];
-      if (totalMins >= 90)  equivs.push('<span class="eng-equiv">≈ <strong>' + Math.round(totalMins / 90) + '</strong> films</span>');
-      if (totalMins >= 1440) equivs.push('<span class="eng-equiv">≈ <strong>' + (totalMins / 1440).toFixed(1) + '</strong> jours</span>');
-      if (completed.length)  equivs.push('<span class="eng-equiv"><strong>' + completed.length + '</strong> séries terminées</span>');
+      if (totalMins >= 90)  equivs.push('<span class="eng-equiv">≈ <strong>' + Math.round(totalMins / 90) + '</strong> ' + window.t('sub.films') + '</span>');
+      if (totalMins >= 1440) equivs.push('<span class="eng-equiv">≈ <strong>' + (totalMins / 1440).toFixed(1) + '</strong> ' + window.t('sub.days') + '</span>');
+      if (completed.length)  equivs.push('<span class="eng-equiv"><strong>' + completed.length + '</strong> ' + window.t('sub.series') + '</span>');
       equivEl.innerHTML = equivs.join('');
     }
 
@@ -267,11 +268,11 @@
       var imgSrc = a.img || a.image_url || '';
       var hLabel = formatHours(a.mins);
       row.innerHTML =
-        '<img src="' + imgSrc + '" alt="' + (a.title || '') + '" class="eng-row-img" loading="lazy" ' +
+        '<img src="' + window.VASafe.img(imgSrc) + '" alt="' + window.VASafe.esc(a.title || '') + '" class="eng-row-img" loading="lazy" ' +
              'onerror="this.src=\'https://placehold.co/38x54/0f0e1a/555?text=?\'">' +
         '<div class="eng-row-info">' +
-          '<div class="eng-row-title">' + (a.title || 'Anime') + '</div>' +
-          '<div class="eng-row-sub">' + (a.episodes || '?') + ' épisodes · ' + (a.duration || 24) + 'min/ep</div>' +
+          '<div class="eng-row-title">' + window.VASafe.esc(a.title || 'Anime') + '</div>' +
+          '<div class="eng-row-sub">' + (a.episodes || '?') + ' ' + window.t('sub.episodes') + ' · ' + (a.duration || 24) + 'min/ep</div>' +
         '</div>' +
         '<div class="eng-row-hours">' + hLabel + '</div>';
       list.appendChild(row);

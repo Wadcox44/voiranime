@@ -327,20 +327,20 @@
 </nav>
 <!-- FAVORITES PAGE -->
 <div class="subpage-header">
-  <a href="profile.html" class="subpage-back">← Profile</a>
-  <h1 class="subpage-title">❤ Favorites</h1>
+  <a href="profile.html" class="subpage-back" data-i18n="sub.back">← Profil</a>
+  <h1 class="subpage-title" data-i18n="sub.favorites">❤ Favoris</h1>
   <div class="subpage-meta" id="favMeta"></div>
 </div>
 
 <div class="subpage-controls" id="favControls" style="display:none">
-  <span class="subpage-premium-note">⭐ Premium — drag to reorder</span>
+  <span class="subpage-premium-note" data-i18n="sub.drag">⭐ Premium — glisser pour réorganiser</span>
 </div>
 
 <div class="subpage-grid" id="favGrid"></div>
 <div class="subpage-empty hidden" id="favEmpty">
   <div class="subpage-empty-icon">（；￣д￣）</div>
-  <p>No favorites yet.</p>
-  <a href="index.html" class="subpage-cta">Explore anime →</a>
+  <p data-i18n="sub.empty_favorites">Aucun favori pour le moment.</p>
+  <a href="index.html" class="subpage-cta" data-i18n="sub.explore">Explorer le catalogue →</a>
 </div>
 
 <footer class="site-footer">
@@ -382,7 +382,7 @@
       card.href      = `anime.html?id=${f.id}`;
       card.className = 'subpage-card';
       card.innerHTML = `
-        <img src="${f.img||''}" alt="${f.title}"
+        <img src="${window.VASafe.img(f.img)}" alt="${window.VASafe.esc(f.title)}"
              onerror="this.src='https://placehold.co/130x195/0f0e1a/555?text=?'"
              class="subpage-card-img"/>
         <button class="fav-remove-btn active" title="Retirer des favoris">
@@ -392,7 +392,7 @@
           </svg>
         </button>
         <div class="subpage-card-body">
-          <div class="subpage-card-title">${f.title}</div>
+          <div class="subpage-card-title">${window.VASafe.esc(f.title)}</div>
         </div>`;
 
       // Bouton retirer

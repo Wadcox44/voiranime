@@ -168,11 +168,16 @@
     const note = document.createElement('small');
     note.className = 'va-account-note';
     const library = window.VALib?.mode;
+    const verifying = state === 'checking' || state === 'connecting';
+    // Bibliothèque du compte pas encore reçue : masquer les compteurs plutôt qu'afficher des zéros
+    document.documentElement.classList.toggle('va-lib-pending', library === 'pending' && (verifying || state === 'signed_in'));
     note.textContent = state === 'signed_in' && library === 'account'
       ? text('lib.synced', 'Favoris, listes, notes et historique synchronisés avec ce compte.')
       : state === 'signed_in' && library
         ? text(library === 'pending' ? 'lib.loading' : 'lib.unavailable', 'Bibliothèque du compte indisponible.')
-        : text('auth.deviceData', 'Statistiques, favoris, listes et notes : suivi sur cet appareil, non synchronisé avec un compte.');
+        : verifying
+          ? text('auth.verifying_note', 'Vérification en cours : tes données s’afficheront ensuite.')
+          : text('auth.deviceData', 'Statistiques, favoris, listes et notes : suivi sur cet appareil, non synchronisé avec un compte.');
 
     if (state === 'signed_in') {
       label.textContent = text('auth.connected', 'Connecté avec Pi') + ' · @' + user.username;

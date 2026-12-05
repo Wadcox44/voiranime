@@ -55,31 +55,16 @@
   function buildAlerts(userGenres, watchList) {
     const dismissed = getDismissed();
     const alerts    = [];
-    const watching  = Object.values(watchList).filter(a => a.status === 'watching');
-
-    /* Alerte 1 — Nouvel épisode simulé pour les animes "en cours" */
-    watching.slice(0, 2).forEach(anime => {
-      const id = 'ep_' + anime.malId;
-      if (!dismissed.includes(id) && anime.title) {
-        alerts.push({
-          id,
-          type: 'episode',
-          icon: '🎬',
-          text: `Nouvel épisode disponible pour <strong>${_h(anime.title)}</strong>`,
-          link: anime.malId ? `anime.html?id=${anime.malId}` : null
-        });
-      }
-    });
 
     /* Alerte 2 — Recommandation basée sur genres */
     if (userGenres.length > 0) {
-      const id = 'reco_' + userGenres[0].replace(/\s/g, '_');
+      const id = 'reco_' + userGenres[0].replace(/\s/g, '_').replace(/['"\\<>&]/g, '');
       if (!dismissed.includes(id)) {
         alerts.push({
           id,
           type: 'reco',
           icon: '✨',
-          text: `Tu aimes <strong>${userGenres[0]}</strong> — explore le catalogue pour découvrir de nouvelles pépites.`,
+          text: `Tu aimes <strong>${_h(userGenres[0])}</strong> — explore le catalogue pour découvrir de nouvelles pépites.`,
           link: 'catalogue.html'
         });
       }
@@ -94,7 +79,7 @@
           id,
           type: 'plan',
           icon: '📋',
-          text: `<strong>${planTo[0].title}</strong> attend dans ta liste — prêt à te lancer ?`,
+          text: `<strong>${_h(planTo[0].title)}</strong> attend dans ta liste — prêt à te lancer ?`,
           link: planTo[0].malId ? `anime.html?id=${planTo[0].malId}` : null
         });
       }

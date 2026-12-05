@@ -288,13 +288,13 @@
 </nav>
 <!-- HISTORY PAGE -->
 <div class="subpage-header">
-  <a href="profile.html" class="subpage-back">← Profile</a>
-  <h1 class="subpage-title">🕐 History</h1>
+  <a href="profile.html" class="subpage-back" data-i18n="sub.back">← Profil</a>
+  <h1 class="subpage-title" data-i18n="sub.history">🕐 Historique</h1>
   <div style="display:flex;align-items:center;gap:12px">
     <div class="subpage-meta" id="histMeta"></div>
     <button class="profile-reset-btn" id="clearHistBtn">
       <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/></svg>
-      Clear
+      <span data-i18n="sub.clear">Effacer</span>
     </button>
   </div>
 </div>
@@ -302,8 +302,8 @@
 <div class="subpage-activity" id="histList"></div>
 <div class="subpage-empty hidden" id="histEmpty">
   <div class="subpage-empty-icon">🎌</div>
-  <p>Your history is empty.</p>
-  <a href="index.html" class="subpage-cta">Start exploring →</a>
+  <p data-i18n="sub.empty_history">Ton historique est vide.</p>
+  <a href="index.html" class="subpage-cta" data-i18n="sub.explore">Explorer le catalogue →</a>
 </div>
 
 <footer class="site-footer">
@@ -319,12 +319,13 @@
   function getHist() { try { return JSON.parse(window.VALib.getItem('VoirAnime_history')||'[]'); } catch { return []; } }
   function saveHist(h) { window.VALib.setItem('VoirAnime_history', JSON.stringify(h)); }
 
+  const rel = (n, unit) => new Intl.RelativeTimeFormat(window.I18N?.locale || 'fr-FR', { numeric: 'auto', style: 'short' }).format(-n, unit);
   function timeAgo(ts) {
     const d = Date.now() - ts;
-    if (d < 60000) return 'Just now';
-    if (d < 3600000) return Math.floor(d/60000) + 'm ago';
-    if (d < 86400000) return Math.floor(d/3600000) + 'h ago';
-    return Math.floor(d/86400000) + 'd ago';
+    if (d < 60000) return rel(0, 'second');
+    if (d < 3600000) return rel(Math.floor(d/60000), 'minute');
+    if (d < 86400000) return rel(Math.floor(d/3600000), 'hour');
+    return rel(Math.floor(d/86400000), 'day');
   }
 
   function render() {
@@ -347,15 +348,15 @@
       const item = document.createElement('div');
       item.className = 'activity-item';
       item.innerHTML = `
-        <a href="anime.html?id=${h.id}" style="display:flex;align-items:center;gap:12px;flex:1;text-decoration:none;color:inherit">
-          <img class="activity-thumb" src="${h.img||''}" alt="${h.title}"
+        <a href="anime.html?id=${window.VASafe.id(h.id)}" style="display:flex;align-items:center;gap:12px;flex:1;text-decoration:none;color:inherit">
+          <img class="activity-thumb" src="${window.VASafe.img(h.img)}" alt="${window.VASafe.esc(h.title)}"
                onerror="this.src='https://placehold.co/40x56/0f0e1a/555?text=?'"/>
           <div class="activity-info">
-            <div class="activity-title">${h.title}</div>
+            <div class="activity-title">${window.VASafe.esc(h.title)}</div>
             <div class="activity-time">${timeAgo(h.ts||0)}</div>
           </div>
         </a>
-        <button class="activity-remove" data-id="${h.id}">✕</button>`;
+        <button class="activity-remove" data-id="${window.VASafe.esc(h.id)}">✕</button>`;
       item.querySelector('.activity-remove').addEventListener('click', () => {
         const updated = getHist().filter(x => String(x.id) !== String(h.id));
         saveHist(updated);
@@ -366,7 +367,7 @@
   }
 
   el('clearHistBtn')?.addEventListener('click', () => {
-    if (!confirm('Clear all history?')) return;
+    if (!confirm(window.t('sub.clear_confirm'))) return;
     saveHist([]);
     render();
   });

@@ -14,6 +14,15 @@
   // Défense en profondeur : certaines pages insèrent titres et images en HTML
   const cleanText = (v) => String(v).replace(/</g, '‹').replace(/>/g, '›').replace(/"/g, '”');
   const cleanImg = (v) => (typeof v === 'string' && /^https:\/\/[^\s"'<>`\\]+$/.test(v) ? v : '');
+  // Rendu : les listes (surtout locales) contiennent des textes externes. On échappe à
+  // l'affichage, sans jamais réécrire les données enregistrées.
+  const ENTITIES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+  const esc = (v) => (typeof v === 'string' || typeof v === 'number' ? String(v).replace(/[&<>"']/g, (c) => ENTITIES[c]) : '');
+  window.VASafe = Object.freeze({
+    esc,
+    img: (v) => esc(cleanImg(v)),
+    id: (v) => encodeURIComponent(typeof v === 'string' || typeof v === 'number' ? v : ''),
+  });
   const titleOf = (v, id) => (v.t ? cleanText(v.t) : `Anime #${Number(id)}`);
   // Action volontaire (à ne pas perdre) ; une visite automatique reste « au mieux »
   const explicit = (op) => !(op.visit === true && op.fav === undefined && op.status === undefined && op.rating === undefined);
@@ -26,6 +35,9 @@
   };
 
   let mode = prefOn() ? 'pending' : 'guest';  // guest | pending | account | error
+  // Évite d'afficher des compteurs à zéro avant la première validation (pi-auth.js prend le relais).
+  if (mode === 'pending') document.documentElement.classList.add('va-lib-pending');
+  document.addEventListener('va:library', () => { if (mode !== 'pending') document.documentElement.classList.remove('va-lib-pending'); });
   let confirmed = {};                          // éléments confirmés par le serveur
   let queue = [];                              // modifications pas encore confirmées
   let early = [];                              // visites faites avant la fin de la connexion

@@ -288,16 +288,16 @@
 </nav>
 <!-- RATINGS PAGE -->
 <div class="subpage-header">
-  <a href="profile.html" class="subpage-back">← Profile</a>
-  <h1 class="subpage-title">⭐ Ratings</h1>
+  <a href="profile.html" class="subpage-back" data-i18n="sub.back">← Profil</a>
+  <h1 class="subpage-title" data-i18n="sub.ratings">⭐ Mes notes</h1>
   <div class="subpage-meta" id="ratMeta"></div>
 </div>
 
 <div class="subpage-grid" id="ratGrid"></div>
 <div class="subpage-empty hidden" id="ratEmpty">
   <div class="subpage-empty-icon">⭐</div>
-  <p>No ratings yet.</p>
-  <a href="index.html" class="subpage-cta">Explore anime →</a>
+  <p data-i18n="sub.empty_ratings">Aucune note pour le moment.</p>
+  <a href="index.html" class="subpage-cta" data-i18n="sub.explore">Explorer le catalogue →</a>
 </div>
 
 <footer class="site-footer">
@@ -341,13 +341,13 @@
       card.className = 'subpage-card';
       card.innerHTML = `
         <div style="position:relative">
-          <img src="${info.img||''}" alt="${info.title||'Anime #'+id}"
+          <img src="${window.VASafe.img(info.img)}" alt="${window.VASafe.esc(info.title||'Anime #'+id)}"
                onerror="this.src='https://placehold.co/130x195/0f0e1a/555?text=?'"
                class="subpage-card-img"/>
           <div class="subpage-rating-badge">${note}/10</div>
         </div>
         <div class="subpage-card-body">
-          <div class="subpage-card-title">${info.title||'Anime #'+id}</div>
+          <div class="subpage-card-title">${window.VASafe.esc(info.title||'Anime #'+id)}</div>
         </div>`;
       grid.appendChild(card);
     });

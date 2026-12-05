@@ -174,7 +174,7 @@
   }
 
   function selector() {
-    const host = document.querySelector('.navbar .nav-right');
+    const host = document.querySelector('.navbar .nav-right, .c-navbar-spacer');
     if (!host || host.querySelector('.va-lang')) return;
     const box = document.createElement('label');
     box.className = 'va-lang';
@@ -207,8 +207,24 @@
     }, true);
   }
 
+  // Liens CGU, confidentialité et contact en pied de page (documents juridiques en FR et EN)
+  function legalLinks() {
+    const footer = document.querySelector('.site-footer');
+    if (!footer || footer.querySelector('.va-legal')) return;
+    const nav = document.createElement('nav');
+    nav.className = 'va-legal';
+    for (const [href, key] of [['terms.html', 'legal.terms'], ['privacy.html', 'legal.privacy'], ['contact.html', 'legal.contact']]) {
+      const a = document.createElement('a');
+      a.href = key === 'legal.contact' ? href : `${href}#${lang === 'fr' ? 'fr' : 'en'}`;
+      a.textContent = t(key);
+      nav.append(a);
+    }
+    footer.append(nav);
+  }
+
   function start() {
     keepInLinks();
+    legalLinks();
     // Retour arrière vers une page restaurée avec l'ancienne langue
     window.addEventListener('pageshow', (event) => { if (event.persisted && detect() !== lang) window.location.reload(); });
     selector();

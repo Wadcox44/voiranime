@@ -191,7 +191,8 @@
 <!-- ════════════════════════════════
      LEADERBOARD
 ════════════════════════════════ -->
-<section class="duel-lb-section">
+<!-- Bêta : classement global masqué tant que les votes ne sont pas agrégés côté serveur -->
+<section class="duel-lb-section" hidden>
   <div class="duel-lb-header">
     <h2 class="duel-lb-title" data-i18n="duel.leaderboard">🏆 Classement populaire</h2>
     <button class="duel-lb-toggle" id="leaderboardToggle">Masquer ▲</button>
@@ -489,7 +490,7 @@ function restoreVoteState(winnerSide) {
   `;
   overlay.innerHTML = `
     <div style="font-size:1.6rem">✅</div>
-    <div style="font-size:0.95rem;font-weight:800;color:#fff;text-align:center;line-height:1.3">Vote déjà comptabilisé</div>
+    <div style="font-size:0.95rem;font-weight:800;color:#fff;text-align:center;line-height:1.3">${window.t('duel.local_vote')}</div>
     <div style="font-size:0.75rem;color:rgba(255,255,255,0.5);text-align:center">Tu as déjà voté cette semaine</div>
   `;
   arena.style.position = 'relative';
@@ -545,7 +546,8 @@ async function handleVote(winnerSide) {
   updateSessionStats();
   if (el('navDuelCount')) el('navDuelCount').textContent = state.duelsPlayed;
 
-  let votesA = 1, votesB = 0;
+  // Sans serveur de vote, aucun pourcentage : le choix reste sur cet appareil.
+  let votesA = null, votesB = null;
   try {
     const idA = state.currentA.mal_id;
     const idB = state.currentB.mal_id;
@@ -554,9 +556,7 @@ async function handleVote(winnerSide) {
     if (String(idA) === canonA) { votesA = result.votesA; votesB = result.votesB; }
     else                        { votesA = result.votesB; votesB = result.votesA; }
   } catch (e) {
-    console.warn('[Duel] Firebase vote error:', e);
-    votesA = winnerSide === 'A' ? 1 : 0;
-    votesB = winnerSide === 'B' ? 1 : 0;
+    console.warn('[Duel] vote global indisponible :', e);
   }
 
   // Confettis + son victoire après 200ms
@@ -569,6 +569,7 @@ async function handleVote(winnerSide) {
 }
 
 function showResults(winnerSide, votesA, votesB) {
+  const global = Number.isFinite(votesA) && Number.isFinite(votesB);
   const total = votesA + votesB;
   const pctA  = pct(votesA, total);
   const pctB  = pct(votesB, total);
@@ -578,18 +579,16 @@ function showResults(winnerSide, votesA, votesB) {
   el('percentB').textContent     = `${pctB}%`;
   el('resultLabelA').textContent = `${votesA} vote${votesA > 1 ? 's' : ''}`;
   el('resultLabelB').textContent = `${votesB} vote${votesB > 1 ? 's' : ''}`;
-  el('resultA').classList.remove('hidden');
-  el('resultB').classList.remove('hidden');
+  el('resultA').classList.toggle('hidden', !global);
+  el('resultB').classList.toggle('hidden', !global);
 
   // Bloc gagnant compact
   const winner = winnerSide === 'A' ? state.currentA : state.currentB;
   const winnerId    = winner.mal_id;
   const winnerTitle = winner.title_english || winner.title || '—';
 
-  const wins = 1; // nombre de votes affiché via Firebase leaderboard
-
   el('winnerTitle').textContent = winnerTitle;
-  el('winnerWins').textContent  = `${wins} victoire${wins > 1 ? 's' : ''}`;
+  el('winnerWins').textContent  = global ? '' : window.t('duel.local_vote');
   el('winnerLink').href         = `anime.html?id=${winnerId}`;
 
   el('duelWinnerBlock').classList.remove('hidden');

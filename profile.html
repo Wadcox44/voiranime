@@ -1112,7 +1112,7 @@
         <a href="engagement.html" class="stat-cell" style="text-decoration:none;display:flex;align-items:center;justify-content:center;gap:14px;padding:10px 16px">
           <div class="stat-cell-num" id="statHoursCount" style="color:#a78bfa;font-size:1.6rem">0h</div>
           <div style="text-align:left">
-            <div class="stat-cell-label" style="font-size:0.65rem">de visionnage cumulé</div>
+            <div class="stat-cell-label" style="font-size:0.65rem" data-i18n="p.watchtime">de visionnage estimé</div>
           </div>
         </a>
       </div>
@@ -2095,11 +2095,11 @@
       topEl.innerHTML = top3.length === 0
         ? '<div class="pstats-empty-hint">Visite des anim&eacute;s pour d&eacute;bloquer !</div>'
         : top3.map((a,i) => `
-            <a href="anime.html?id=${a.id}" class="pstats-top-item">
+            <a href="anime.html?id=${window.VASafe.id(a.id)}" class="pstats-top-item">
               <span class="pstats-top-rank">#${i+1}</span>
-              <img src="${a.img||''}" class="pstats-top-img"
+              <img src="${window.VASafe.img(a.img)}" class="pstats-top-img"
                    onerror="this.src='https://placehold.co/36x50/0f0e1a/555?text=?'"/>
-              <span class="pstats-top-title">${a.title}</span>
+              <span class="pstats-top-title">${window.VASafe.esc(a.title)}</span>
             </a>`).join('');
     }
 
@@ -2120,7 +2120,7 @@
         : topGenres.map(([gid,count]) => {
             const pct = Math.round((count / topGenres[0][1]) * 100);
             return `<div class="pstats-genre-row">
-              <span class="pstats-genre-name">${GENRE_NAMES[gid] || 'Genre '+gid}</span>
+              <span class="pstats-genre-name">${window.VASafe.esc(GENRE_NAMES[gid] || 'Genre '+gid)}</span>
               <div class="pstats-genre-bar-wrap">
                 <div class="pstats-genre-bar" style="width:${pct}%"></div>
               </div>
@@ -2374,7 +2374,7 @@
       }
 
       card.innerHTML =
-        '<img class="upcoming-thumb" src="' + img + '" alt="' + title + '" loading="lazy">' +
+        '<img class="upcoming-thumb" src="' + _escape(img) + '" alt="' + title + '" loading="lazy">' +
         '<div class="upcoming-info">' +
           '<div class="upcoming-title">' + title + '</div>' +
           '<div class="upcoming-type ' + typeInfo.cls + '">' + typeInfo.label + '</div>' +

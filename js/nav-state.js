@@ -47,10 +47,11 @@
 
   let scroller = () => null; // conteneur défilant autre que la fenêtre (recherche de l'accueil)
 
+  let goingBack = false; // retour demandé par le bouton : l'enregistrement de sortie doit le garder
   function save() {
     if (DETAIL.test(location.pathname)) {
       const c = valid(history.state?.vaCtx);
-      if (c) write({ url: c.url, y: c.y, ts: Date.now() });
+      if (c) write({ url: c.url, y: c.y, ts: Date.now(), back: goingBack });
       else drop();
       return;
     }
@@ -83,7 +84,7 @@
     btn.addEventListener('click', () => {
       const from = referrerPath();
       if (from && LIST.test(from) && history.length > 1) { history.back(); return; }
-      if (ctx) write({ url: ctx.url, y: ctx.y, ts: Date.now(), back: true });
+      if (ctx) { goingBack = true; write({ url: ctx.url, y: ctx.y, ts: Date.now(), back: true }); }
       location.replace(ctx ? ctx.url : '/catalogue.html');
     });
     document.body.appendChild(btn);
@@ -100,6 +101,7 @@
 
   // Retour par le cache de navigation : retirer le voile de transition resté affiché.
   window.addEventListener('pageshow', (e) => {
+    goingBack = false;
     if (e.persisted) document.querySelectorAll('.page-transition-overlay').forEach((n) => n.remove());
   });
   window.addEventListener('pagehide', save);

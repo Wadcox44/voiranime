@@ -107,9 +107,9 @@
 
 <!-- Tri -->
 <div class="visited-sort" id="visitedSort">
-  <button class="vsort-btn active" data-sort="recent">Plus récents</button>
+  <button class="vsort-btn active" data-sort="recent" data-i18n="sub.recent">Plus récents</button>
   <button class="vsort-btn" data-sort="alpha">A → Z</button>
-  <button class="vsort-btn" data-sort="oldest">Plus anciens</button>
+  <button class="vsort-btn" data-sort="oldest" data-i18n="sub.oldest">Plus anciens</button>
 </div>
 
 <div class="subpage-grid" id="visitedGrid"></div>
@@ -133,13 +133,14 @@
     try { return JSON.parse(window.VALib.getItem('VoirAnime_history') || '[]'); } catch (_) { return []; }
   }
 
+  const rel = (n, unit) => new Intl.RelativeTimeFormat(window.I18N?.locale || 'fr-FR', { numeric: 'auto', style: 'short' }).format(-n, unit);
   function timeAgo(ts) {
     if (!ts) return '';
     var diff = (Date.now() - ts) / 1000;
-    if (diff < 60)    return 'À l\'instant';
-    if (diff < 3600)  return 'il y a ' + Math.floor(diff / 60) + ' min';
-    if (diff < 86400) return 'il y a ' + Math.floor(diff / 3600) + 'h';
-    if (diff < 604800) return 'il y a ' + Math.floor(diff / 86400) + ' j';
+    if (diff < 60)    return window.t ? window.t('n.now') : 'À l\'instant';
+    if (diff < 3600)  return rel(Math.floor(diff / 60), 'minute');
+    if (diff < 86400) return rel(Math.floor(diff / 3600), 'hour');
+    if (diff < 604800) return rel(Math.floor(diff / 86400), 'day');
     return new Date(ts).toLocaleDateString(window.I18N?.locale, { day: 'numeric', month: 'short' });
   }
 
@@ -192,11 +193,11 @@
       var imgSrc = a.img || a.image_url || '';
       card.innerHTML =
         '<div class="visited-card-img-wrap">' +
-          '<img class="subpage-card-img" src="' + imgSrc + '" alt="' + (a.title || '') + '" loading="lazy" ' +
+          '<img class="subpage-card-img" src="' + window.VASafe.img(imgSrc) + '" alt="' + window.VASafe.esc(a.title || '') + '" loading="lazy" ' +
                'onerror="this.src=\'https://placehold.co/225x318/0f0e1a/555?text=?\'">' +
           '<div class="visited-card-overlay"></div>' +
         '</div>' +
-        '<div class="visited-card-title">' + (a.title || 'Anime') + '</div>' +
+        '<div class="visited-card-title">' + window.VASafe.esc(a.title || 'Anime') + '</div>' +
         (a.ts ? '<div class="visited-card-date">' + timeAgo(a.ts) + '</div>' : '');
 
       grid.appendChild(card);

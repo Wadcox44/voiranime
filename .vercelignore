@@ -1,3 +1,10 @@
 # Anciennes copies conservées dans Git mais non publiées
 /SaveAPI
 /Save_Old
+
+# Anciennes routes de paiement à la racine : conservées dans Git, non publiées
+/pi-approve.js
+/pi-complete.js
+
+# Ancien formulaire (Formspree) non utilisé : conservé dans Git, non publié
+/contact-modal.html
