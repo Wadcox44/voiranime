@@ -3,6 +3,7 @@
 // est bloqué avant tout appel externe ou accès aux données.
 
 import { initializeApp, getApps, cert } from 'firebase-admin/app';
+import { getFirestore } from 'firebase-admin/firestore';
 
 const PRODUCTION_ORIGIN = 'https://voir-anime.vercel.app';
 const PROJECTS = { production: 'voir-anime', development: 'voiranime-dev' };
@@ -33,6 +34,15 @@ export function envName() {
 }
 
 // Origine de l'application courante, ou null (jamais de repli vers la production)
+// Domaine .pi : accepté seulement une fois le domaine récupéré ET PI_DOMAIN_ACTIVE=true (production uniquement).
+// Une origine exacte, jamais un motif : rien d'autre n'est élargi.
+const PI_DOMAIN_ORIGIN = 'https://voiranime.pi';
+export function originAllowed(origin) {
+  if (!origin) return false;
+  if (origin === appOrigin()) return true;
+  return envName() === 'production' && process.env.PI_DOMAIN_ACTIVE === 'true' && origin === PI_DOMAIN_ORIGIN;
+}
+
 export function appOrigin() {
   const env = envName();
   if (env === 'production') return PRODUCTION_ORIGIN;
@@ -79,12 +89,14 @@ export function piSandboxEnabled(req) {
 // Production : fermé tant que PAYMENTS.donations est faux ; clé et portefeuille Mainnet.
 // DEV : Sandbox ouvert ET PI_DONATIONS_SANDBOX=true ; variables Testnet distinctes,
 // la clé Mainnet n'y est jamais lue. Retourne null = refus.
-export function donationContext(req) {
+export function donationContext(req, { finalize = false } = {}) {
+  // finalize : terminer un don déjà approuvé par nous. Ne dépend d'aucun interrupteur d'ouverture ;
+  // ne sert jamais à créer ni à approuver (voir pi-complete : exige une trace d'approbation).
   let sandbox = false;
   if (envName() === 'production') {
-    if (!PAYMENTS.donations) return null;
+    if (!finalize && (!PAYMENTS.donations || process.env.PI_DONATIONS_ENABLED !== 'true')) return null;
   } else {
-    if (!piSandboxEnabled(req) || process.env.PI_DONATIONS_SANDBOX !== 'true') return null;
+    if (!piSandboxEnabled(req) || (!finalize && process.env.PI_DONATIONS_SANDBOX !== 'true')) return null;
     sandbox = true;
   }
   const apiKey = process.env[sandbox ? 'PI_TESTNET_API_KEY' : 'PI_APP_API_KEY'];
@@ -93,11 +105,34 @@ export function donationContext(req) {
   return { sandbox, apiKey, wallet, network: sandbox ? 'Pi Testnet' : 'Pi Network' };
 }
 
+// Interrupteur d'urgence : document Firestore config/donations { enabled: true }. Absent, illisible
+// ou autre valeur = FERMÉ. Cache mémoire 30 s (5 s après une erreur) : coupure effective en moins d'une minute.
+const SWITCH_TTL_MS = 30000, SWITCH_ERROR_TTL_MS = 5000;
+let switchState = { open: false, until: 0 };
+export function resetDonationSwitch() { switchState = { open: false, until: 0 }; }
+export async function donationSwitchOpen() {
+  if (Date.now() < switchState.until) return switchState.open;
+  try {
+    ensureFirebase();
+    const doc = await getFirestore().collection('config').doc('donations').get();
+    switchState = { open: doc.exists && doc.data()?.enabled === true, until: Date.now() + SWITCH_TTL_MS };
+  } catch {
+    console.error('[donation] Interrupteur illisible : dons fermés');
+    switchState = { open: false, until: Date.now() + SWITCH_ERROR_TTL_MS };
+  }
+  return switchState.open;
+}
+
+// Initialise Firebase (lève si la configuration est invalide)
+function ensureFirebase() {
+  if (!getApps().length) initializeApp({ credential: cert(firebaseCredentials()) });
+}
+
 // À appeler en tête de handler : initialise Firebase ou répond 503
 export function requireService(res, service) {
   if (serviceAllowed(service)) {
     try {
-      if (!getApps().length) initializeApp({ credential: cert(firebaseCredentials()) });
+      ensureFirebase();
       return true;
     } catch {
       console.error('[env] Initialisation Firebase impossible');

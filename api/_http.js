@@ -2,12 +2,12 @@
 // Les requêtes de même origine (avec ou sans en-tête Origin) ne dépendent pas de ces en-têtes.
 // CORS n'est PAS une authentification.
 
-import { appOrigin } from './_env.js';
+import { originAllowed } from './_env.js';
 
 // Retourne true si la requête est terminée (preflight)
 export function applyCors(req, res, methods = 'GET') {
   const origin = req.headers?.origin;
-  const allowed = !!origin && origin === appOrigin();
+  const allowed = originAllowed(origin);
   res.setHeader('Vary', 'Origin');
   if (allowed) {
     res.setHeader('Access-Control-Allow-Origin', origin);

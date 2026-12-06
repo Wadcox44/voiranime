@@ -2,7 +2,7 @@
 // Aucun abonnement ni droit : tout est revérifié auprès de Pi avant d'approuver ou de terminer. Tout doute = refus.
 
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
-import { donationContext, requireService, appOrigin } from './_env.js';
+import { donationContext, donationSwitchOpen, requireService, originAllowed } from './_env.js';
 import { requirePiUser } from './_auth.js';
 import { checkRateLimit } from './_rateLimit.js';
 import { applyCors } from './_http.js';
@@ -20,15 +20,18 @@ export function fail(res, status, error) {
 }
 
 // Contrôles communs. Retourne { ctx, user, body } ou null (réponse déjà envoyée).
-export async function openRequest(req, res, fields) {
+// finalize : terminer un don déjà approuvé par nous (dons en cours lors d'une fermeture). Création et
+// approbation de nouveaux dons exigent que l'interrupteur soit ouvert ; la finalisation, non.
+export async function openRequest(req, res, fields, { finalize = false } = {}) {
   res.setHeader('Cache-Control', 'no-store');
   if (applyCors(req, res, 'POST')) return null;
   if (req.method !== 'POST') return fail(res, 405, 'METHOD_NOT_ALLOWED');
 
-  const ctx = donationContext(req);
+  const ctx = donationContext(req, { finalize });
   if (!ctx) return fail(res, 503, 'SERVICE_DISABLED');
   if (!requireService(res, 'data')) return null;
-  if (req.headers?.origin !== appOrigin()) return fail(res, 403, 'FORBIDDEN');
+  if (!finalize && !(await donationSwitchOpen())) return fail(res, 503, 'DONATIONS_PAUSED');
+  if (!originAllowed(req.headers?.origin)) return fail(res, 403, 'FORBIDDEN');
   if (!/^application\/json\b/i.test(req.headers?.['content-type'] || '')) return fail(res, 415, 'UNSUPPORTED_MEDIA_TYPE');
   if (await checkRateLimit(req, 'donation', 30, 300, { failClosed: true })) return fail(res, 429, 'RATE_LIMITED');
 
@@ -77,6 +80,7 @@ export function paymentProblem(p, { ctx, user, paymentId }) {
   if (p.direction !== 'user_to_app') return 'WRONG_DIRECTION';
   if (p.to_address !== ctx.wallet) return 'WRONG_DESTINATION';
   const m = p.metadata;
+  if (m && typeof m === 'object' && (m.type === 'subscription' || m.type === 'premium' || 'plan' in m || 'piUserId' in m)) return 'LEGACY_PAYMENT_BLOCKED';
   if (!m || typeof m !== 'object' || Object.keys(m).length !== 2
       || m.app !== 'voiranime' || m.type !== 'donation') return 'NOT_A_DONATION';
   if (!validAmount(p.amount)) return 'INVALID_AMOUNT';
@@ -99,6 +103,13 @@ export const unreadable = (res, status) => (status === 404
   ? fail(res, 404, 'PAYMENT_NOT_FOUND') : fail(res, 503, 'PI_UNAVAILABLE'));
 
 export const refusal = (res, code) => fail(res, code === 'NOT_YOUR_PAYMENT' ? 403 : 409, code);
+
+// Un don ne peut être finalisé que si nous l'avons nous-mêmes approuvé (trace écrite avant l'approbation)
+export async function approvedByUs({ user, paymentId }) {
+  const doc = await getFirestore().collection('donations').doc(paymentId).get();
+  const d = doc.exists ? doc.data() : null;
+  return !!d && d.uid === user.uid && RANK[d.status] >= RANK.approved;
+}
 
 // Journal minimal (sans nom ni jeton). Transaction : un paiement garde son propriétaire,
 // un txid ne sert qu'à un seul paiement et un paiement n'a qu'un txid, un statut ne recule jamais.

@@ -19,7 +19,7 @@
   const root = window.document && window.document.documentElement;
   if (root && root.classList) {
     if (!premium) root.classList.add('va-no-premium');
-    if (!payments.donations) root.classList.add('va-no-donations');
+    root.classList.add('va-no-donations');   // retiré seulement si le serveur confirme l'ouverture
   }
 
   // Production : Mainnet. Ailleurs : inactif, sauf test Sandbox confirmé par le serveur DEV.
@@ -28,12 +28,32 @@
   // Ancienne identité locale non vérifiée : invalidée
   try { window.localStorage.removeItem('pi_user'); } catch {}
 
-  // Dons : flag en dur en production ; en Sandbox DEV, seulement si le serveur le confirme
-  let sandboxDonations = false;
-  const donationsOn = () => (isProduction ? payments.donations : sandboxDonations);
+  // Dons : ouverts seulement si le serveur le confirme (interrupteur Firestore lu côté serveur).
+  // Production : réponse mémorisée 60 s dans la session ; toute erreur = fermé.
+  let serverDonations = false;
+  const donationsOn = () => serverDonations;
+  const openDonations = () => { serverDonations = true; root?.classList?.remove('va-no-donations'); };
 
   let resolved = null;
   let piReady = false;
+  let prodState = null;
+  function productionState() {
+    prodState = prodState || (async () => {
+      try {
+        const c = JSON.parse(window.sessionStorage.getItem('va_env_state') || 'null');
+        if (c && Date.now() - c.t < 60000) return c.open === true;
+      } catch {}
+      let open = false;
+      try {
+        const r = await window.fetch(origin + '/api/environment', { cache: 'no-store' });
+        const d = r.ok ? await r.json() : null;
+        open = !!d && d.name === 'production' && d.origin === origin && d.piDonations === true;
+      } catch {}
+      try { window.sessionStorage.setItem('va_env_state', JSON.stringify({ t: Date.now(), open })); } catch {}
+      return open;
+    })().then((open) => { if (open) openDonations(); return open; });
+    return prodState;
+  }
   function resolveOrigin() {
     if (isProduction) return Promise.resolve(origin);
     resolved = resolved || window.fetch(origin + '/api/environment', { cache: 'no-store' })
@@ -42,16 +62,15 @@
         if (!d || d.name !== 'development' || d.origin !== origin) return null;
         if (origin === SANDBOX_ORIGIN && d.piSandbox === true) {
           pi = Object.freeze({ enabled: true, sandbox: true });
-          if (d.piDonations === true) {
-            sandboxDonations = true;
-            root?.classList?.remove('va-no-donations');
-          }
+          if (d.piDonations === true) openDonations();
         }
         return origin;
       })
       .catch(() => null);
     return resolved;
   }
+
+  if (isProduction) productionState();
 
   window.VA_ENV = Object.freeze({
     isProduction,
@@ -62,12 +81,13 @@
 
     // Configuration Pi définitive (attend la confirmation du serveur hors production)
     resolvePi() {
-      return isProduction ? Promise.resolve(pi) : resolveOrigin().then(() => pi);
+      return isProduction ? productionState().then(() => pi) : resolveOrigin().then(() => pi);
     },
 
     // Requête API en URL absolue (Pi Browser), uniquement vers une origine validée
     async fetch(path, options) {
       let apiOrigin = path.startsWith('/api/') ? await resolveOrigin() : null;
+      if (isProduction && path.startsWith('/api/pi-')) await productionState();
       if (path.startsWith('/api/pi-') && !donationsOn()) apiOrigin = null;
       if (!apiOrigin) throw new Error('API désactivée dans cet environnement');
       return window.fetch(apiOrigin + path, options);

@@ -1,10 +1,10 @@
 // api/pi-complete.js — finalisation d'un don volontaire en Pi, et reprise d'un don interrompu.
 // POST { paymentId, txid } avec Authorization: Bearer <jeton Pi>. Aucun Premium, aucun droit accordé.
 
-import { openRequest, readPayment, completePayment, paymentProblem, isCompleted, record, fail, unreadable, refusal } from './_donation.js';
+import { openRequest, readPayment, completePayment, paymentProblem, isCompleted, record, approvedByUs, fail, unreadable, refusal } from './_donation.js';
 
 export default async function handler(req, res) {
-  const request = await openRequest(req, res, ['paymentId', 'txid']);
+  const request = await openRequest(req, res, ['paymentId', 'txid'], { finalize: true });
   if (!request) return;
   const { ctx, user, body: { paymentId, txid } } = request;
   const who = { ctx, user, paymentId };
@@ -15,6 +15,9 @@ export default async function handler(req, res) {
   if (problem) return refusal(res, problem);
 
   if (payment.status.developer_approved !== true) return fail(res, 409, 'NOT_APPROVED');
+  // Même fermé, seul un don déjà approuvé par nous peut être terminé (jamais un nouveau)
+  try { if (!(await approvedByUs(who))) return fail(res, 409, 'NOT_APPROVED'); }
+  catch { return fail(res, 503, 'STORAGE_UNAVAILABLE'); }
   if (!payment.transaction) return fail(res, 409, 'NOT_VERIFIED');
   if (payment.transaction.txid !== txid) return fail(res, 409, 'TXID_MISMATCH');
   // Vérification blockchain attestée par Pi
