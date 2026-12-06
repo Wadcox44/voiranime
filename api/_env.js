@@ -14,14 +14,14 @@ export const PAYMENTS = Object.freeze({ subscriptions: false, donations: false }
 
 // Services coupés pour la bêta : aucune variable d'environnement ne les réactive.
 // Le code est conservé ; réactivation après sécurisation et tests.
-export const FEATURES = Object.freeze({ premium: false, notifications: false, admin: false, contact: false });
+export const FEATURES = Object.freeze({ premium: false, notifications: false, admin: false, contact: true });
 
 // Services autorisés par environnement, avec les variables qu'ils exigent
 const SERVICES = {
   data:          { envs: ['production', 'development'], vars: [] },
   premium:       { envs: ['production'], vars: [] },
   admin:         { envs: ['production'], vars: ['ADMIN_SECRET'] },
-  contact:       { envs: ['production'], vars: [] },
+  contact:       { envs: ['production', 'development'], vars: ['RESEND_API_KEY'] },
   notifications: { envs: ['production'], vars: ['CRON_SECRET'] },
   email:         { envs: ['production'], vars: ['RESEND_API_KEY'] },
 };
@@ -37,6 +37,12 @@ export function envName() {
 // Domaine .pi : accepté seulement une fois le domaine récupéré ET PI_DOMAIN_ACTIVE=true (production uniquement).
 // Une origine exacte, jamais un motif : rien d'autre n'est élargi.
 const PI_DOMAIN_ORIGIN = 'https://voiranime.pi';
+// Origines acceptées par cette instance (annoncées au navigateur par /api/environment)
+export function allowedOrigins() {
+  const o = appOrigin();
+  return o ? [o, ...(originAllowed(PI_DOMAIN_ORIGIN) ? [PI_DOMAIN_ORIGIN] : [])] : [];
+}
+
 export function originAllowed(origin) {
   if (!origin) return false;
   if (origin === appOrigin()) return true;

@@ -108,7 +108,10 @@ export const refusal = (res, code) => fail(res, code === 'NOT_YOUR_PAYMENT' ? 40
 export async function approvedByUs({ user, paymentId }) {
   const doc = await getFirestore().collection('donations').doc(paymentId).get();
   const d = doc.exists ? doc.data() : null;
-  return !!d && d.uid === user.uid && RANK[d.status] >= RANK.approved;
+  // 'approving' suffit : la trace est écrite AVANT notre appel d'approbation à Pi ; si la réponse de Pi (ou l'écriture
+  // « approved ») s'est perdue, le don reste à 'approving' alors que Pi l'a bien approuvé. pi-complete exige en plus
+  // que Pi atteste developer_approved (seule notre clé peut l'obtenir), donc aucun don étranger ne passe.
+  return !!d && d.uid === user.uid && RANK[d.status] >= RANK.approving;
 }
 
 // Journal minimal (sans nom ni jeton). Transaction : un paiement garde son propriétaire,

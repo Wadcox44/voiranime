@@ -483,6 +483,7 @@ body {
       background: rgba(11,13,20,0.92);
       backdrop-filter: blur(12px);
     }
+    .c-back-btn { display: none !important; } /* remplacé par le bouton Retour commun (js/nav-state.js) */
     .c-back-btn {
       display: inline-flex; align-items: center; gap: 6px;
       background: rgba(255,255,255,0.05);
@@ -525,6 +526,9 @@ body {
 
     /* ── Header ── */
     .c-header { text-align: center; margin-bottom: 28px; }
+    .c-sub { color: #8b90a0; font-size: 0.9rem; line-height: 1.6; margin: 8px 0 0; }
+    .c-sub a { color: #a78bfa; }
+    .c-success-screen.visible ~ #cFormWrap { display: none; }
     .c-title {
       font-size: 26px; font-weight: 800; letter-spacing: -0.03em;
       background: linear-gradient(135deg, #fff 30%, #9478ff);
@@ -601,106 +605,79 @@ body {
 <main class="c-page">
   <div class="c-card">
 
-    <!-- Contact par e-mail (formulaire désactivé pendant la bêta) -->
-    <div class="va-beta-info">
-      <h1 data-i18n="contact.title">Nous contacter</h1>
-      <p data-i18n="contact.intro">Une question, un bug ou une suggestion ? Écris-nous par e-mail :</p>
-      <a href="mailto:voiranime.admin@gmail.com">voiranime.admin@gmail.com</a>
+    <div class="c-header">
+      <h1 class="c-title" data-i18n="contact.title">Nous contacter</h1>
+      <p class="c-sub" data-i18n="contact.intro">Une question, un bug ou une suggestion ? Écris-nous avec ce formulaire.</p>
     </div>
 
     <!-- Écran succès -->
-    <div class="c-success-screen" id="cSuccessScreen">
-      <div class="c-success-icon">✅</div>
-      <div class="c-success-title">Message envoyé !</div>
-      <div class="c-success-sub">On te répond sous 24–48h.<br>Merci de nous avoir contactés.</div>
-      <a href="profile.html" class="c-success-back">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M19 12H5M12 5l-7 7 7 7"/></svg>
-        Retour au profil
-      </a>
+    <div class="c-success-screen" id="cSuccessScreen" role="status">
+      <div class="c-success-icon" aria-hidden="true">✅</div>
+      <div class="c-success-title" data-i18n="contact.ok_title">Message envoyé !</div>
+      <div class="c-success-sub" data-i18n="contact.ok_sub">Nous te répondrons dès que possible. Merci de nous avoir écrit.</div>
+      <a href="index.html" class="c-success-back" data-i18n="contact.ok_home">Retour à l'accueil</a>
     </div>
 
-    <!-- Formulaire -->
-    <div id="cFormWrap" style="display:none" inert>
-      <div class="c-header">
-        <h1 class="c-title">Nous contacter</h1>
-      </div>
-
-      <!-- Badge Pi -->
-      <div class="c-pi-badge" id="cPiBadge">
-        <span style="font-size:1.2rem">⚡</span>
-        <div>
-          <div class="c-pi-name" id="cPiName"></div>
-          <div class="c-pi-sub">Connecté via Pi Network</div>
-        </div>
-      </div>
-
-      <form class="contact-form" id="cForm" action="/api/admin" method="POST">
-        <input type="hidden" name="action"      value="contact"/>
-        <input type="hidden" id="cPiUid"        name="piUserId"   value=""/>
-        <input type="hidden" id="cPiUsername"   name="piUsername" value=""/>
-        <input type="hidden" id="cLang"         name="_lang"/>
-        <input type="hidden" id="cUrl"          name="_pageUrl"/>
-
-        <!-- Identité manuelle -->
-        <div class="c-manual" id="cManualFields">
+    <div id="cFormWrap">
+      <form class="contact-form" id="cForm" novalidate>
+        <div class="c-manual">
           <div class="contact-form__row">
             <div class="contact-form__group contact-form__group--half">
-              <label for="cFirstname" class="contact-form__label">Prénom <span class="contact-form__required">*</span></label>
-              <input id="cFirstname" type="text" name="firstname" placeholder="Prénom" class="contact-form__input" autocomplete="given-name"/>
+              <label for="cFirstname" class="contact-form__label" data-i18n="contact.firstname">Prénom</label>
+              <input id="cFirstname" type="text" name="firstname" maxlength="80" required class="contact-form__input" autocomplete="given-name"/>
             </div>
             <div class="contact-form__group contact-form__group--half">
-              <label for="cLastname" class="contact-form__label">Nom <span class="contact-form__required">*</span></label>
-              <input id="cLastname" type="text" name="lastname" placeholder="Nom de famille" class="contact-form__input" autocomplete="family-name"/>
+              <label for="cLastname" class="contact-form__label" data-i18n="contact.lastname">Nom</label>
+              <input id="cLastname" type="text" name="lastname" maxlength="80" required class="contact-form__input" autocomplete="family-name"/>
             </div>
           </div>
           <div class="contact-form__group" style="margin-top:16px">
-            <label for="cEmail" class="contact-form__label">Email <span class="contact-form__required">*</span></label>
-            <input id="cEmail" type="email" name="email" placeholder="email@exemple.com" class="contact-form__input" autocomplete="email"/>
+            <label for="cEmail" class="contact-form__label" data-i18n="contact.email">E-mail</label>
+            <input id="cEmail" type="email" name="email" maxlength="200" required class="contact-form__input" autocomplete="email" inputmode="email"/>
           </div>
         </div>
 
-        <!-- Sujet — étape 1 : catégorie -->
         <div class="contact-form__group">
-          <label for="cCategory" class="contact-form__label">Catégorie <span class="contact-form__required">*</span></label>
+          <label for="cSubject" class="contact-form__label" data-i18n="contact.subject">Sujet</label>
           <div class="contact-form__select-wrapper">
-            <select id="cCategory" class="contact-form__select" onchange="cShowSubjects(this.value)">
-              <option value="" disabled selected>Choisis une catégorie…</option>
-              <option value="technique">🐛 Technique</option>
-              <option value="contenu">🎌 Contenu</option>
-              <option value="paiement">💳 Compte &amp; Paiement</option>
-              <option value="pro">🤝 Pro</option>
+            <select id="cSubject" name="subject" required class="contact-form__select">
+              <option value="" disabled selected data-i18n="contact.subject_pick">Choisis un sujet…</option>
+              <option value="bug_technique" data-i18n="contact.s.bug_technique">Bug technique</option>
+              <option value="probleme_video" data-i18n="contact.s.probleme_video">Problème de lecture vidéo</option>
+              <option value="anime_manquant" data-i18n="contact.s.anime_manquant">Anime manquant</option>
+              <option value="suggestion" data-i18n="contact.s.suggestion">Suggestion d'amélioration</option>
+              <option value="probleme_abonnement" data-i18n="contact.s.probleme_abonnement">Paiement ou don Pi</option>
+              <option value="compte_pi" data-i18n="contact.s.compte_pi">Compte Pi / connexion</option>
+              <option value="partenariat" data-i18n="contact.s.partenariat">Partenariat</option>
+              <option value="business" data-i18n="contact.s.business">Business</option>
+              <option value="autre" data-i18n="contact.s.autre">Autre</option>
             </select>
-            <svg class="contact-form__select-chevron" width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M4 6l4 4 4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <svg class="contact-form__select-chevron" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 6l4 4 4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </div>
         </div>
 
-        <!-- Sujet — étape 2 : sous-sujet (conditionnel) -->
-        <div class="contact-form__group" id="cSubjectWrap" style="display:none">
-          <label for="cSubject" class="contact-form__label">Sujet <span class="contact-form__required">*</span></label>
-          <div class="contact-form__select-wrapper">
-            <select id="cSubject" name="subject" required class="contact-form__select" onchange="cOnSubjectChange(this.value)">
-              <option value="" disabled selected>Choisis un sujet…</option>
-            </select>
-            <svg class="contact-form__select-chevron" width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M4 6l4 4 4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          </div>
-        </div>
-
-        <!-- Anime concerné (conditionnel) -->
         <div class="contact-form__group" id="cAnimeField" style="display:none">
-          <label for="cAnime" class="contact-form__label">Anime concerné <span class="contact-form__optional">(optionnel)</span></label>
-          <input id="cAnime" type="text" name="anime" placeholder="Ex : Demon Slayer, One Piece…" class="contact-form__input"/>
+          <label for="cAnime" class="contact-form__label" data-i18n="contact.anime">Anime concerné (facultatif)</label>
+          <input id="cAnime" type="text" name="anime" maxlength="200" class="contact-form__input"/>
         </div>
 
-        <!-- Message -->
         <div class="contact-form__group">
-          <label for="cMessage" class="contact-form__label">Message <span class="contact-form__required">*</span></label>
-          <textarea id="cMessage" name="message" required rows="6" placeholder="Décris ta demande en détail…" class="contact-form__textarea"></textarea>
+          <label for="cMessage" class="contact-form__label" data-i18n="contact.message">Message</label>
+          <textarea id="cMessage" name="message" required rows="6" minlength="10" maxlength="3000" class="contact-form__textarea" data-i18n-placeholder="contact.message_ph" placeholder="Décris ta demande en détail (10 à 3000 caractères)…"></textarea>
         </div>
 
-        <div class="c-error" id="cErrorMsg"></div>
+        <!-- Piège à robots : champ invisible, jamais rempli par une personne -->
+        <div aria-hidden="true" style="position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden">
+          <label>Website <input type="text" id="cWebsite" name="website" tabindex="-1" autocomplete="off"/></label>
+        </div>
+
+        <div class="c-error" id="cErrorMsg" role="alert"></div>
+        <a id="cMailFallback" class="c-success-back" style="display:none" data-i18n="contact.mail_fallback" href="mailto:voiranime.admin@gmail.com">Écrire par e-mail</a>
+
+        <p class="c-sub" style="font-size:12px;margin:4px 0 14px"><span data-i18n="contact.privacy_note">Ces informations servent uniquement à répondre à ta demande.</span> <a href="privacy.html" data-i18n="contact.privacy_link">Confidentialité</a></p>
 
         <button type="submit" class="contact-form__submit" id="cSubmitBtn">
-          <span class="contact-form__submit-text">Envoyer le message ✉️</span>
+          <span class="contact-form__submit-text" data-i18n="contact.send">Envoyer le message</span>
           <span class="contact-form__submit-loader" aria-hidden="true">
             <svg width="20" height="20" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8" stroke="currentColor" stroke-width="2.5" fill="none" stroke-dasharray="40 60" stroke-linecap="round"><animateTransform attributeName="transform" type="rotate" from="0 10 10" to="360 10 10" dur=".7s" repeatCount="indefinite"/></circle></svg>
           </span>
@@ -712,132 +689,45 @@ body {
 </main>
 
 <script>
-document.addEventListener('DOMContentLoaded', function() {
-(function() {
+(function () {
   'use strict';
+  var T = function (k, f) { return window.VA_TXT ? window.VA_TXT(k, f) : f; };
+  var form = document.getElementById('cForm'), btn = document.getElementById('cSubmitBtn'), err = document.getElementById('cErrorMsg');
+  var wrap = document.getElementById('cFormWrap'), ok = document.getElementById('cSuccessScreen'), fb = document.getElementById('cMailFallback');
+  var shownAt = Date.now(), ANIME = ['anime_manquant', 'probleme_video', 'bug_technique'];
+  var CODES = ['IDENTITY', 'SUBJECT', 'TOO_SHORT', 'TOO_LONG', 'SPAM', 'TOO_FAST', 'RATE_LIMITED', 'UNAVAILABLE', 'SEND_FAILED', 'NETWORK'];
 
-  var form      = document.getElementById('cForm');
-  var submitBtn = document.getElementById('cSubmitBtn');
-  var errMsg    = document.getElementById('cErrorMsg');
-  var formWrap  = document.getElementById('cFormWrap');
-  var success   = document.getElementById('cSuccessScreen');
-
-  // ── Pré-remplir Pi ──────────────────────────────────────────────────
-  document.getElementById('cLang').value = navigator.language || 'unknown';
-  document.getElementById('cUrl').value  = window.location.href;
-
-  var piUser = null;
-  try { piUser = JSON.parse(localStorage.getItem('pi_user') || 'null'); } catch(e) {}
-
-  if (piUser && piUser.uid) {
-    document.getElementById('cPiBadge').classList.add('visible');
-    document.getElementById('cPiName').textContent  = '@' + (piUser.username || piUser.uid.slice(0,8));
-    document.getElementById('cPiUid').value         = piUser.uid;
-    document.getElementById('cPiUsername').value    = piUser.username || '';
-    document.getElementById('cManualFields').style.display = 'none';
+  document.getElementById('cSubject').addEventListener('change', function () {
+    document.getElementById('cAnimeField').style.display = ANIME.indexOf(this.value) !== -1 ? 'block' : 'none';
+  });
+  function fail(code) {
+    code = CODES.indexOf(code) !== -1 ? code : 'SEND_FAILED';
+    err.textContent = T('contact.err.' + code, code);
+    fb.style.display = (code === 'UNAVAILABLE' || code === 'SEND_FAILED' || code === 'NETWORK') ? 'inline-flex' : 'none';
   }
-
-  // ── Sujets par catégorie ─────────────────────────────────────────────
-  var SUBJECTS = {
-    technique: [
-      { value: 'bug_technique',   label: 'Bug technique' },
-      { value: 'probleme_video',  label: 'Problème lecture vidéo' },
-    ],
-    contenu: [
-      { value: 'anime_manquant',  label: 'Anime manquant' },
-      { value: 'suggestion',      label: 'Suggestion d\'amélioration' },
-    ],
-    paiement: [
-      { value: 'probleme_abonnement', label: 'Problème abonnement / paiement' },
-      { value: 'compte_pi',           label: 'Compte Pi / connexion' },
-    ],
-    pro: [
-      { value: 'partenariat', label: 'Partenariat' },
-      { value: 'business',    label: 'Business' },
-      { value: 'autre',       label: 'Autre' },
-    ],
-  };
-  var ANIME_SUBJECTS = ['anime_manquant','probleme_video','bug_technique'];
-
-  // Fonctions globales appelées via onchange inline
-  window.cShowSubjects = function(cat) {
-    var subWrap    = document.getElementById('cSubjectWrap');
-    var subSel     = document.getElementById('cSubject');
-    var animeField = document.getElementById('cAnimeField');
-
-    subSel.innerHTML = '<option value="" disabled selected>Choisis un sujet…</option>';
-    (SUBJECTS[cat] || []).forEach(function(s) {
-      var opt = document.createElement('option');
-      opt.value = s.value; opt.textContent = s.label;
-      subSel.appendChild(opt);
-    });
-
-    if ((SUBJECTS[cat] || []).length === 1) {
-      subSel.value = SUBJECTS[cat][0].value;
-      subWrap.style.display = 'none';
-      animeField.style.display = ANIME_SUBJECTS.indexOf(subSel.value) !== -1 ? 'block' : 'none';
-    } else {
-      subWrap.style.display = 'block';
-      animeField.style.display = 'none';
-    }
-  };
-
-  window.cOnSubjectChange = function(val) {
-    document.getElementById('cAnimeField').style.display =
-      ANIME_SUBJECTS.indexOf(val) !== -1 ? 'block' : 'none';
-  };
-
-  // ── Envoi ────────────────────────────────────────────────────────────
-  form.addEventListener('submit', function(e) {
-    e.preventDefault();
-    errMsg.textContent = '';
-
-    var isPi = !!document.getElementById('cPiUid').value;
-    if (!isPi) {
-      var fn = document.getElementById('cFirstname').value.trim();
-      var ln = document.getElementById('cLastname').value.trim();
-      var em = document.getElementById('cEmail').value.trim();
-      if (!fn || !ln) { errMsg.textContent = 'Merci de renseigner ton prénom et nom.'; return; }
-      if (!em || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) { errMsg.textContent = 'Adresse email invalide.'; return; }
-    }
-    if (!document.getElementById('cCategory').value) {
-      errMsg.textContent = 'Merci de sélectionner une catégorie.'; return;
-    }
-    if (!document.getElementById('cSubject').value) {
-      errMsg.textContent = 'Merci de sélectionner un sujet.'; return;
-    }
-    var msg = document.getElementById('cMessage').value.trim();
-    if (msg.length < 10) { errMsg.textContent = 'Message trop court (min 10 caractères).'; return; }
-
-    submitBtn.classList.add('is-loading');
-
-    var fd = new FormData(form);
-    var payload = {};
-    fd.forEach(function(v, k) { if (v !== '') payload[k] = v; });
-
-    window.VA_ENV.fetch('/api/admin', {
-      method:  'POST',
-      body:    JSON.stringify(payload),
-      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' }
-    })
-    .then(function(r) { return r.json().then(function(d) { return { ok: r.ok, data: d }; }); })
-    .then(function(res) {
-      submitBtn.classList.remove('is-loading');
-      if (res.ok && res.data.ok) {
-        formWrap.style.display = 'none';
-        success.classList.add('visible');
-      } else {
-        errMsg.textContent = res.data.error || 'Erreur lors de l\'envoi. Réessaie.';
-      }
-    })
-    .catch(function() {
-      submitBtn.classList.remove('is-loading');
-      errMsg.textContent = 'Erreur réseau. Vérifie ta connexion.';
-    });
+  form.addEventListener('submit', function (e) {
+    e.preventDefault(); err.textContent = ''; fb.style.display = 'none';
+    if (btn.classList.contains('is-loading')) return;
+    var v = function (id) { return document.getElementById(id).value.trim(); };
+    if (!v('cFirstname') || !v('cLastname') || !/^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(v('cEmail'))) return fail('IDENTITY');
+    if (!v('cSubject')) return fail('SUBJECT');
+    if (v('cMessage').length < 10) return fail('TOO_SHORT');
+    if (v('cMessage').length > 3000) return fail('TOO_LONG');
+    var body = { action: 'contact', firstname: v('cFirstname'), lastname: v('cLastname'), email: v('cEmail'), subject: v('cSubject'),
+      anime: v('cAnime'), message: v('cMessage'), website: document.getElementById('cWebsite').value, elapsed: Date.now() - shownAt };
+    btn.classList.add('is-loading');
+    window.VA_ENV.fetch('/api/admin', { method: 'POST', body: JSON.stringify(body), headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' } })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, d: d }; }); })
+      .then(function (r) {
+        btn.classList.remove('is-loading');
+        if (r.ok && r.d.ok) { wrap.style.display = 'none'; ok.classList.add('visible'); form.reset(); document.querySelector('.c-header').style.display = 'none'; }
+        else fail(r.d.code || 'UNAVAILABLE');
+      })
+      .catch(function () { btn.classList.remove('is-loading'); fail('NETWORK'); });
   });
 })();
-}); // DOMContentLoaded
 </script>
 
+<script src="js/nav-state.js"></script>
 </body>
 </html>

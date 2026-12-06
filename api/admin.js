@@ -16,7 +16,7 @@
 //   test_premium      → simuler Premium (mode test, daysLeft fictif)
 //   admin_reset       → reset compte admin test
 
-import { requireService, PAYMENTS } from './_env.js';
+import { requireService, PAYMENTS, originAllowed } from './_env.js';
 import { sendAlert } from './_alerts.js';
 import { getFirestore, FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { checkRateLimit } from './_rateLimit.js';
@@ -304,13 +304,25 @@ const SUBJECT_LABELS = {
 const PRIORITY_LABELS = { low: '🟢 Faible', medium: '🟡 Normale', high: '🔴 Urgente' };
 
 async function actionContact(req, res) {
-  // ── Rate limit : 3 messages / heure par IP ─────────────────────────────
-  const limited = await checkRateLimit(req, 'contact', 3, 3600, { failClosed: true });
-  if (limited) {
-    return res.status(429).json({ error: 'Trop de messages envoyés. Réessaie dans 1h.' });
+  // Action publique : seule l'origine du site est admise (navigateurs ; ne remplace pas la limitation)
+  const origin = req.headers?.origin;
+  if (origin && !originAllowed(origin)) return res.status(403).json({ error: 'Forbidden', code: 'FORBIDDEN' });
+  const body = req.body || {};
+
+  // Piège à robots : champ invisible rempli = réponse de succès sans aucun envoi ni écriture
+  if (typeof body.website === 'string' && body.website.trim() !== '') return res.status(200).json({ ok: true });
+  // Délai minimal entre l'affichage du formulaire et l'envoi (un humain met plus de 3 s)
+  const elapsed = Number(body.elapsed);
+  if (!Number.isFinite(elapsed) || elapsed < 3000) {
+    return res.status(400).json({ error: 'Trop rapide.', code: 'TOO_FAST' });
   }
 
-  const body = req.body || {};
+  // ── Limitation : 3 messages / heure et 8 / jour par IP (empreinte non réversible) ──
+  if (await checkRateLimit(req, 'contact', 3, 3600, { failClosed: true })
+      || await checkRateLimit(req, 'contactday', 8, 86400, { failClosed: true })) {
+    return res.status(429).json({ error: 'Trop de messages envoyés. Réessaie plus tard.', code: 'RATE_LIMITED' });
+  }
+
   const text = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
   const esc  = (v) => String(v).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
   const oneLine = (v) => v.replace(/[\r\n]+/g, ' ');
@@ -334,23 +346,23 @@ async function actionContact(req, res) {
   // ── Validation ─────────────────────────────────────────────────────────
   const isPiUser = !!user;
   if (!isPiUser && (!firstname || !lastname || !/^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(email))) {
-    return res.status(400).json({ error: 'Prénom, nom et email requis.' });
+    return res.status(400).json({ error: 'Prénom, nom et email requis.', code: 'IDENTITY' });
   }
   if (!CONTACT_SUBJECTS.includes(subject)) {
-    return res.status(400).json({ error: 'Sujet invalide.' });
+    return res.status(400).json({ error: 'Sujet invalide.', code: 'SUBJECT' });
   }
   const msgClean = message.trim();
   if (!msgClean || msgClean.length < 10) {
-    return res.status(400).json({ error: 'Message trop court (min 10 caractères).' });
+    return res.status(400).json({ error: 'Message trop court (min 10 caractères).', code: 'TOO_SHORT' });
   }
   if (msgClean.length > 3000) {
-    return res.status(400).json({ error: 'Message trop long (max 3000 caractères).' });
+    return res.status(400).json({ error: 'Message trop long (max 3000 caractères).', code: 'TOO_LONG' });
   }
 
   // ── Anti-spam basique : détecter les URLs multiples ────────────────────
   const urlCount = (msgClean.match(/https?:\/\//g) || []).length;
   if (urlCount > 2) {
-    return res.status(400).json({ error: 'Message rejeté (spam détecté).' });
+    return res.status(400).json({ error: 'Message rejeté (spam détecté).', code: 'SPAM' });
   }
 
   // ── Construire l'email ─────────────────────────────────────────────────
@@ -397,10 +409,12 @@ async function actionContact(req, res) {
   // ── Envoyer via Resend ─────────────────────────────────────────────────
   if (!RESEND_API_KEY) {
     console.warn('[contact] RESEND_API_KEY manquant');
-    return res.status(500).json({ error: 'Service email non configuré.' });
+    return res.status(503).json({ error: 'Service email non configuré.', code: 'UNAVAILABLE' });
   }
 
-  const r = await fetch('https://api.resend.com/emails', {
+  let r;
+  try { r = await fetch('https://api.resend.com/emails', {
+    signal: AbortSignal.timeout(8000),
     method:  'POST',
     headers: { 'Authorization': `Bearer ${RESEND_API_KEY}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -410,12 +424,11 @@ async function actionContact(req, res) {
       subject: `[${priorityLabel}] ${subjectLabel} — ${isPiUser ? '@'+piUsername : firstname+' '+lastname}`,
       html,
     }),
-  });
+  }); } catch (e) { console.error('[contact] Resend injoignable'); return res.status(502).json({ error: 'Erreur envoi email.', code: 'SEND_FAILED' }); }
 
   if (!r.ok) {
-    const err = await r.text();
-    console.error('[contact] Resend error:', err);
-    return res.status(500).json({ error: 'Erreur envoi email.' });
+    console.error('[contact] Resend status', r.status);
+    return res.status(502).json({ error: 'Erreur envoi email.', code: 'SEND_FAILED' });
   }
 
   // ── Log dans Firestore (optionnel, pour historique) ────────────────────
@@ -424,8 +437,6 @@ async function actionContact(req, res) {
     await db.collection('contacts').add({
       subject, priority, piUserId: piUserId || null,
       piUsername: piUsername || null,
-      name: isPiUser ? null : `${firstname} ${lastname}`,
-      email: isPiUser ? null : email,
       anime: anime || null,
       messageLength: msgClean.length,
       sentAt: FieldValue.serverTimestamp(),

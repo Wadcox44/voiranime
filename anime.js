@@ -493,20 +493,16 @@ function renderDetail(anime) {
     </a>`;
 
   // Watch buttons
-  const titleEnc   = encodeURIComponent(title);
-  const crunchyUrl = `https://www.crunchyroll.com/search?q=${titleEnc}`;
-  const netflixUrl = `https://www.netflix.com/search?q=${titleEnc}`;
-  // ADN : l'ancien domaine (animedigitalnetwork.fr) ne répond plus ; le motif de recherche du nouveau site
-  // n'est pas vérifié, donc lien vers l'accueil officiel plutôt qu'une recherche potentiellement cassée
-  const adnUrl     = 'https://animationdigitalnetwork.com/';
-  function bindStream(elemId, platform, url) {
+  // Destinations officielles uniquement (js/streaming.js) : fiche directe > recherche > accueil
+  const links = window.VA_STREAM.resolve(anime.streaming, title);
+  function bindStream(elemId, platform, link) {
     const btn = el(elemId); if (!btn) return;
-    btn.href = url;
-    btn.addEventListener('click', (e) => { e.preventDefault(); trackClick(platform, id); window.open(url, '_blank'); });
+    btn.href = link.url; btn.rel = 'noopener noreferrer'; btn.dataset.kind = link.kind;
+    btn.addEventListener('click', (e) => { e.preventDefault(); trackClick(platform, id); window.open(link.url, '_blank', 'noopener,noreferrer'); });
   }
-  bindStream('streamCrunchyroll','crunchyroll', crunchyUrl);
-  bindStream('streamNetflix',    'netflix',     netflixUrl);
-  bindStream('streamADN',        'adn',         adnUrl);
+  bindStream('streamCrunchyroll','crunchyroll', links.crunchyroll);
+  bindStream('streamNetflix',    'netflix',     links.netflix);
+  bindStream('streamADN',        'adn',         links.adn);
 
   // ── Point 7 : Favori — 1 seul toggle, pas de texte ──
   const favBtns = [el('animeFavBtn'), el('navFavBtn')].filter(Boolean);

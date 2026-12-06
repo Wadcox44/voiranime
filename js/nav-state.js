@@ -45,6 +45,17 @@
     return v && v !== key ? v : fallback;
   };
 
+  // Libellé du bouton Retour, aussi sur les pages sans dictionnaire (documents juridiques)
+  const BACK = { fr: 'Retour', en: 'Back', es: 'Volver', de: 'Zurück' };
+  function backLabel() {
+    const v = window.t ? window.t('ux.back') : '';
+    if (v && v !== 'ux.back') return v;
+    let l = '';
+    try { l = localStorage.getItem('VoirAnime_lang') || localStorage.getItem('va_lang') || ''; } catch (_) {}
+    l = (l || document.documentElement.lang || navigator.language || 'fr').slice(0, 2).toLowerCase();
+    return BACK[l] || BACK.fr;
+  }
+
   let scroller = () => null; // conteneur défilant autre que la fenêtre (recherche de l'accueil)
 
   let goingBack = false; // retour demandé par le bouton : l'enregistrement de sortie doit le garder
@@ -107,12 +118,46 @@
   }
 
   // Retour par le cache de navigation : retirer le voile de transition resté affiché.
+  // Bouton Retour commun à toutes les pages hors accueil (fiche : voir addBackButton, qui rétablit recherche et position).
+  // Historique interne disponible : retour arrière du navigateur (recherche, filtres et défilement conservés). Sinon : accueil.
+  const HOME = /^\/(index(\.html)?)?$/;
+  const NO_BACK = /^\/(va-ctrl-9x|contact-modal)(\.html)?$/;
+  function addPageBack() {
+    if (document.getElementById('vaBackBtn')) return;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'va-back-btn';
+    btn.id = 'vaBackBtn';
+    btn.textContent = '← ' + backLabel();
+    btn.addEventListener('click', () => {
+      if (referrerPath() && history.length > 1) { history.back(); return; }
+      location.assign('/');
+    });
+    if (!document.querySelector('link[href*="style.css"]')) {
+      const st = document.createElement('style');
+      st.textContent = '.va-back-btn{position:fixed;left:calc(12px + env(safe-area-inset-left,0px));top:12px;z-index:700;min-height:44px;padding:10px 18px;border-radius:24px;background:#1e293b;border:1px solid #334155;color:#e2e8f0;font:600 .85rem system-ui,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.45);cursor:pointer}';
+      document.head.appendChild(st);
+    }
+    document.body.appendChild(btn);
+    const nav = document.getElementById('navbar');
+    if (!nav) return;
+    const place = () => { btn.style.top = Math.max(nav.getBoundingClientRect().bottom, 0) + 8 + 'px'; };
+    place();
+    window.addEventListener('resize', place, { passive: true });
+    window.addEventListener('scroll', place, { passive: true });
+    if (window.ResizeObserver) new ResizeObserver(place).observe(nav);
+  }
+
   window.addEventListener('pageshow', (e) => {
     goingBack = false;
     if (e.persisted) document.querySelectorAll('.page-transition-overlay').forEach((n) => n.remove());
   });
   window.addEventListener('pagehide', save);
   if (DETAIL.test(location.pathname)) document.addEventListener('DOMContentLoaded', addBackButton);
+  else if (!HOME.test(location.pathname) && !NO_BACK.test(location.pathname)) {
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', addPageBack);
+    else addPageBack();
+  }
 
   window.VA_NAV = Object.freeze({ save, restore, returning, setScroller: (fn) => { scroller = fn; } });
 })();

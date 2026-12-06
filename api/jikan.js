@@ -54,6 +54,9 @@ export default async function handler(req, res) {
     const status = e instanceof ProviderError ? e.status : 502;
     console.error('[anime-provider]', status, e.message);
     if (status === 429) res.setHeader('Retry-After', String(e.retryAfter || 2));
-    return res.status([404, 429].includes(status) ? status : 502).json({ error: 'Upstream error' });
+    // Messages distincts mais sans détail interne (un contenu exclu ou non classé reste un simple 404)
+    if (status === 404) return res.status(404).json({ error: 'Not found', code: 'NOT_FOUND' });
+    if (status === 429) return res.status(429).json({ error: 'Too many requests', code: 'RATE_LIMITED' });
+    return res.status(502).json({ error: 'Upstream error', code: 'UPSTREAM' });
   }
 }

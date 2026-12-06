@@ -559,5 +559,6 @@ document.addEventListener('DOMContentLoaded', function(){
 (function(){var ov=document.createElement('div');ov.className='page-transition-overlay in';document.body.appendChild(ov);setTimeout(function(){ov.remove();},450);document.addEventListener('click',function(e){var link=e.target.closest('a[href]');if(!link)return;var href=link.getAttribute('href');if(!href||href[0]==='#'||href.startsWith('http')||href.startsWith('mailto')||link.target==='_blank')return;e.preventDefault();var o=document.createElement('div');o.className='page-transition-overlay out';document.body.appendChild(o);setTimeout(function(){location.href=href;},340);});})();
 </script>
 
+<script src="js/nav-state.js"></script>
 </body>
 </html>
