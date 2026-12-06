@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="robots" content="noindex, nofollow"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <script src="js/env.js"></script>
+  <script src="js/i18n-dict.js"></script>
+  <script src="js/i18n.js"></script>
+  <title>A2U Testnet — VoirAnime</title>
+  <!-- Page TEMPORAIRE du test A2U Testnet (voir api/_a2u.js). À supprimer après validation. Aucun secret : l'identité vient de Pi, le serveur décide. -->
+  <style>
+    *{box-sizing:border-box}
+    body{margin:0;background:#0b1220;color:#e2e8f0;font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif}
+    main{max-width:640px;margin:auto;padding:24px 16px 60px}
+    h1{font-size:clamp(22px,6vw,30px);line-height:1.2;margin:8px 0 6px}
+    h2{font-size:19px;color:#67e8f9;margin:0 0 10px}
+    p{margin:8px 0}
+    .card{border:1px solid #334155;border-radius:16px;background:#111b2d;padding:18px;margin-top:18px}
+    .muted{color:#94a3b8;font-size:14px}
+    button{font:inherit;font-weight:700;border:0;border-radius:12px;padding:14px 18px;min-height:48px;color:#04111f;background:linear-gradient(135deg,#67e8f9,#f472b6);cursor:pointer;width:100%;margin-top:10px}
+    button.sec{background:#1e293b;color:#e2e8f0;border:1px solid #334155}
+    button:disabled{opacity:.5;cursor:default}
+    button:focus-visible{outline:2px solid #67e8f9;outline-offset:3px}
+    .status{font-weight:700}
+    .ok{color:#86efac}.warn{color:#fcd34d}.err{color:#fca5a5}
+    table{width:100%;border-collapse:collapse;font-size:14px;margin-top:10px}
+    th,td{text-align:left;padding:6px 4px;border-bottom:1px solid #1e293b;overflow-wrap:anywhere}
+    #log{margin-top:10px;font-size:14px;max-height:200px;overflow:auto}
+    [hidden]{display:none!important}
+  </style>
+</head>
+<body>
+<main>
+  <h1 data-i18n="a2u.title">Test A2U Testnet (temporaire)</h1>
+  <p class="muted" data-i18n="a2u.intro">Page technique réservée aux testeurs invités.</p>
+
+  <p id="msg" class="status" role="status" aria-live="polite"></p>
+  <section class="card" id="login">
+    <p id="loginMsg" class="muted" data-i18n="a2u.need_pi">Ouvre cette page dans Pi Browser.</p>
+    <button id="btnConnect" type="button" hidden data-i18n="a2u.connect">Se connecter avec Pi</button>
+  </section>
+
+  <section class="card" id="part" hidden>
+    <p id="hello" class="muted"></p>
+    <p class="status" id="myStatus"></p>
+    <p class="muted" id="joinHelp" data-i18n="a2u.join_help"></p>
+    <label id="consentRow" style="display:flex;gap:10px;align-items:flex-start;margin:10px 0;font-size:14px"><input type="checkbox" id="consent" style="margin-top:4px;width:20px;height:20px"/><span data-i18n="a2u.consent"></span></label>
+    <button id="btnJoin" type="button" data-i18n="a2u.join">Je participe au test</button>
+    <button id="btnRefresh" type="button" class="sec" data-i18n="a2u.refresh">Actualiser</button>
+  </section>
+
+  <section class="card" id="admin" hidden>
+    <h2 data-i18n="a2u.admin">Administration du test</h2>
+    <p class="status" id="count"></p>
+    <table><tbody id="rows"></tbody></table>
+    <button id="btnAdminRefresh" type="button" class="sec" data-i18n="a2u.refresh">Actualiser</button>
+    <div id="log" aria-live="polite"></div>
+  </section>
+</main>
+
+<script src="https://sdk.minepi.com/pi-sdk.js"></script>
+<script>
+(function () {
+  var t = function (k, p) { return window.t(k, p); };
+  var $ = function (id) { return document.getElementById(id); };
+  var token = null, role = null, busy = false, timer = null;
+  var invite = (new URLSearchParams(window.location.search).get('i') || '').slice(0, 64);
+
+  function say(el, text, cls) { el.textContent = text; el.className = (el.className || '').replace(/\b(ok|warn|err)\b/g, '').trim() + (cls ? ' ' + cls : ''); }
+  function line(text, cls) { var p = document.createElement('div'); p.textContent = text; if (cls) p.className = cls; $('log').prepend(p); }
+  // Clés littérales (vérifiées par i18n-build --check) : jamais de clé construite par concaténation
+  var STATE = { none: 'a2u.state.none', registered: 'a2u.state.registered', pending: 'a2u.state.pending', revoked: 'a2u.state.revoked', completed: 'a2u.state.completed', failed: 'a2u.state.failed', closed: 'a2u.state.closed' };
+  var ERR = { BALANCE_TOO_LOW: 'a2u.err.BALANCE_TOO_LOW', WALLET_NOT_FUNDED: 'a2u.err.WALLET_NOT_FUNDED', FEE_TOO_HIGH: 'a2u.err.FEE_TOO_HIGH', ATTRIBUTION: 'a2u.err.ATTRIBUTION', DUPLICATE_WALLET: 'a2u.err.DUPLICATE_WALLET', NOT_APPROVED: 'a2u.err.NOT_APPROVED', LIMIT: 'a2u.err.LIMIT', ALREADY_STARTED: 'a2u.err.ALREADY_STARTED', ANOTHER_ACTIVE: 'a2u.err.ANOTHER_ACTIVE' };
+  function stateLabel(s) { return t(STATE[s] || 'a2u.state.processing'); }
+  function errLabel(code) { return t(ERR[code] || 'a2u.err.GENERIC'); }
+
+  // Seul appel serveur : action fixe + jeton Pi ; le serveur vérifie l'identité et la liste blanche
+  async function api(action, extra) {
+    var res = await window.VA_ENV.fetch('/api/admin', {
+      method: 'POST', cache: 'no-store',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+      body: JSON.stringify(Object.assign({ action: action }, extra || {}))
+    });
+    var data = null; try { data = await res.json(); } catch (e) {}
+    return { status: res.status, body: data || {} };
+  }
+
+  function render(d) {
+    role = d.role;
+    $('part').hidden = !(d.canJoin || d.state !== 'none');
+    say($('msg'), '');
+    say($('myStatus'), t('a2u.status', [stateLabel(d.state || 'none')]), d.state === 'completed' ? 'ok' : d.state === 'failed' ? 'err' : '');
+    $('btnJoin').hidden = $('joinHelp').hidden = $('consentRow').hidden = !(d.canJoin && d.state === 'none');
+    if (d.role === 'admin') {
+      $('admin').hidden = false;
+      var n = d.validated || 0;
+      say($('count'), n >= d.target ? t('a2u.target_reached') : t('a2u.validated', [n, d.target]), n >= d.target ? 'ok' : '');
+      var tb = $('rows'); tb.textContent = '';
+      (d.rows || []).forEach(function (r) {
+        var tr = document.createElement('tr');
+        [r.username, stateLabel(r.state), r.wallet || '', r.error || ''].forEach(function (v) { var td = document.createElement('td'); td.textContent = v; tr.appendChild(td); });
+        var act = document.createElement('td');
+        function mk(label, fn) { var b = document.createElement('button'); b.type = 'button'; b.className = 'sec'; b.style.cssText = 'margin:2px 0;padding:8px 10px;min-height:40px'; b.textContent = label; b.onclick = fn; act.appendChild(b); }
+        if (r.state === 'pending') mk(t('a2u.approve'), function () { act2('a2u_approve', r.id); });
+        if (r.state === 'registered') mk(t('a2u.send_next'), function () { sendTo(r.id); });
+        if (r.state === 'pending' || r.state === 'registered') mk(t('a2u.revoke'), function () { act2('a2u_revoke', r.id); });
+        if (['ready', 'creating', 'created', 'signed', 'confirmed'].indexOf(r.state) >= 0) mk(t('a2u.send_next'), function () { sendTo(r.id); });
+        tr.appendChild(act); tb.appendChild(tr);
+      });
+    }
+  }
+
+  async function act2(action, id) {
+    try {
+      var r = await api(action, { uid: id });
+      if (r.status !== 200) line(errLabel(r.body.error), 'err');
+    } catch (e) { line(t('a2u.err.NETWORK'), 'err'); }
+    refresh();
+  }
+
+  async function refresh() {
+    try {
+      var r = await api('a2u_status');
+      if (r.status === 403) { say($('msg'), t('a2u.not_allowed'), 'err'); $('part').hidden = true; return; }
+      if (r.status !== 200) { say($('msg'), t('a2u.closed'), 'warn'); $('part').hidden = true; return; }
+      $('login').hidden = true; $('part').hidden = false; render(r.body);
+    } catch (e) { say($('msg'), t('a2u.err.NETWORK'), 'err'); }
+  }
+
+  async function connect() {
+    $('btnConnect').disabled = true; say($('loginMsg'), t('a2u.connecting'));
+    try {
+      if (!window.VA_ENV.initPi()) throw new Error('SDK');
+      var auth = await window.Pi.authenticate(['username', 'payments'], function () {});
+      token = auth.accessToken;
+      $('hello').textContent = t('a2u.hello', [auth.user && auth.user.username ? auth.user.username : '']);
+      await refresh();
+      clearInterval(timer); timer = setInterval(function () { if (!busy && role === 'participant') refresh(); }, 10000);
+    } catch (e) { say($('msg'), t('a2u.auth_error'), 'err'); }
+    $('btnConnect').disabled = false;
+  }
+
+  // Administration : une étape par appel, répétée tant que le serveur indique qu'il y a une suite
+  async function sendTo(id) {
+    if (busy) return; busy = true; line(t('a2u.sending'));
+    try {
+      for (var i = 0; i < 40; i++) {
+        var r = await api('a2u_advance', { uid: id }), b = r.body;
+        if (r.status !== 200) { line(errLabel(b.error), 'err'); break; }
+        if (b.done) { line(t('a2u.target_reached'), 'ok'); break; }
+        if (b.blocked) { line(t('a2u.blocked'), 'err'); break; }
+        if (b.idle) { line(t('a2u.idle'), 'warn'); break; }
+        var s = b.step || {};
+        if (s.error === 'WAIT') { line(t('a2u.wait'), 'warn'); break; }
+        if (s.error) { line(s.username + ' : ' + errLabel(s.error), 'err'); break; }
+        line(t('a2u.step_ok', [s.username, stateLabel(s.state)]), s.state === 'completed' ? 'ok' : '');
+        if (!s.more) break;
+        await new Promise(function (ok) { setTimeout(ok, 1200); });
+      }
+    } catch (e) { line(t('a2u.err.NETWORK'), 'err'); }
+    busy = false; await refresh();
+  }
+
+  async function join() {
+    $('btnJoin').disabled = true;
+    try { if (!$('consent').checked) { say($('msg'), t('a2u.consent_needed'), 'warn'); $('btnJoin').disabled = false; return; }
+      var r = await api('a2u_join', { consent: true, invite: invite });
+      if (r.status === 200) { if (r.body.state === 'closed') say($('msg'), r.body.reason === 'FULL' ? t('a2u.full') : t('a2u.window_closed'), 'warn'); else { render(r.body); say($('msg'), t('a2u.after_join'), 'ok'); } }
+      else say($('msg'), r.body.error === 'INVITE_INVALID' ? t('a2u.invite_bad') : t('a2u.closed'), 'warn'); }
+    catch (e) { say($('msg'), t('a2u.err.NETWORK'), 'err'); }
+    $('btnJoin').disabled = false; refresh();
+  }
+
+  document.addEventListener('DOMContentLoaded', function () {
+    $('btnConnect').onclick = connect; $('btnJoin').onclick = join; 
+    $('btnRefresh').onclick = $('btnAdminRefresh').onclick = refresh;
+    window.VA_ENV.resolvePi().then(function () {
+      if (window.VA_ENV.pi.enabled && typeof window.Pi !== 'undefined') $('btnConnect').hidden = false;
+    });
+  });
+})();
+</script>
+</body>
+</html>

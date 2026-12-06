@@ -14,7 +14,7 @@ export const PAYMENTS = Object.freeze({ subscriptions: false, donations: false }
 
 // Services coupés pour la bêta : aucune variable d'environnement ne les réactive.
 // Le code est conservé ; réactivation après sécurisation et tests.
-export const FEATURES = Object.freeze({ premium: false, notifications: false, admin: false, contact: true });
+export const FEATURES = Object.freeze({ premium: false, notifications: false, admin: false, contact: true, a2u: true });  // a2u : dispositif Testnet temporaire — passer à false (ou retirer api/_a2u.js) pour le supprimer
 
 // Services autorisés par environnement, avec les variables qu'ils exigent
 const SERVICES = {
@@ -24,6 +24,8 @@ const SERVICES = {
   contact:       { envs: ['production', 'development'], vars: ['RESEND_API_KEY'] },
   notifications: { envs: ['production'], vars: ['CRON_SECRET'] },
   email:         { envs: ['production'], vars: ['RESEND_API_KEY'] },
+  // Test A2U Testnet temporaire : Preview dev uniquement, jamais en production. PI_APP_* n'est jamais lue.
+  a2u:           { envs: ['development'], vars: ['PI_A2U_ENABLED', 'PI_TESTNET_API_KEY', 'PI_TESTNET_WALLET', 'PI_A2U_WALLET_SEED'] },
 };
 
 export function envName() {

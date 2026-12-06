@@ -456,8 +456,14 @@ export default async function handler(req, res) {
   if (applyCors(req, res, 'GET, POST')) return;
 
   // Aucun accès aux données ni appel externe sans configuration valide
-  const service = req.method === 'POST' && req.body?.action === 'contact' ? 'contact' : 'admin';
+  const a2uRequested = req.method === 'POST' && typeof req.body?.action === 'string' && /^a2u_(status|join|advance|approve|revoke)$/.test(req.body.action);
+  const service = a2uRequested ? 'a2u' : req.method === 'POST' && req.body?.action === 'contact' ? 'contact' : 'admin';
   if (!requireService(res, service)) return;
+  // A2U : identité Pi vérifiée côté serveur + liste blanche Firestore ; jamais le secret admin
+  if (a2uRequested) {
+    const { a2uAction } = await import('./_a2u.js');   // chargé à la demande : stellar-base jamais chargé pour le contact ni en production
+    return a2uAction(req, res, req.body.action);
+  }
 
   // ── Handler GET — appelé par la page admin pour login + stats ──────────
   if (req.method === 'GET') {
