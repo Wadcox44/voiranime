@@ -207,7 +207,7 @@
     }, true);
   }
 
-  // Liens CGU, confidentialité et contact en pied de page (documents juridiques en FR et EN)
+  // Liens CGU, confidentialité et contact en pied de page (documents juridiques en FR, EN, ES et DE)
   function legalLinks() {
     const footer = document.querySelector('.site-footer');
     if (!footer || footer.querySelector('.va-legal')) return;
@@ -215,7 +215,7 @@
     nav.className = 'va-legal';
     for (const [href, key] of [['terms.html', 'legal.terms'], ['privacy.html', 'legal.privacy'], ['contact.html', 'legal.contact']]) {
       const a = document.createElement('a');
-      a.href = key === 'legal.contact' ? href : `${href}#${lang === 'fr' ? 'fr' : 'en'}`;
+      a.href = key === 'legal.contact' ? href : `${href}#${['fr', 'en', 'es', 'de'].includes(lang) ? lang : 'en'}`;
       a.textContent = t(key);
       nav.append(a);
     }

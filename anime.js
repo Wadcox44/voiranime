@@ -212,11 +212,12 @@ function startTrailer(youtubeId) {
   const playBtn   = el('playTrailerBtn');
   const unmuteBtn = el('unmuteBtn');
 
-  frame.src = `https://www.youtube.com/embed/${youtubeId}?autoplay=1&mute=1&controls=0&modestbranding=1&rel=0&enablejsapi=1&playsinline=1`;
+  frame.src = `https://www.youtube-nocookie.com/embed/${youtubeId}?autoplay=1&mute=1&controls=0&modestbranding=1&rel=0&enablejsapi=1&playsinline=1`;
 
   if (container) container.classList.add('active');
   if (banner)    { banner.style.opacity = '0'; banner.style.transition = 'opacity 0.8s ease'; }
   if (playBtn)   playBtn.classList.add('hidden');
+  el('trailerNote')?.classList.add('hidden');
   if (unmuteBtn) unmuteBtn.classList.remove('hidden');
 
   trailerState.playing = true;
@@ -270,7 +271,7 @@ function activateNativeControls() {
 
   // Remplacer controls=0 par controls=1 en gardant la position de lecture
   // YouTube reprend automatiquement là où il en était si enablejsapi=1
-  frame.src = `https://www.youtube.com/embed/${youtubeId}?autoplay=1&mute=0&controls=1&modestbranding=1&rel=0&enablejsapi=1&playsinline=1`;
+  frame.src = `https://www.youtube-nocookie.com/embed/${youtubeId}?autoplay=1&mute=0&controls=1&modestbranding=1&rel=0&enablejsapi=1&playsinline=1`;
 
   // Masquer nos boutons custom — l'utilisateur utilise les contrôles YouTube
   const unmuteBtn = el('unmuteBtn');
@@ -399,10 +400,11 @@ function renderDetail(anime) {
   const rawTrailerId = anime.trailer?.youtube_id;
   const trailerId    = /^[A-Za-z0-9_-]{11}$/.test(rawTrailerId || '') ? rawTrailerId : null;
   if (trailerId && anime.trailer.embeddable !== false) {
-    // Mobile/Pi : lecture au clic ; bureau : comportement existant
-    embedTrailer(trailerId, !isMobileOrPi);
+    // Aucun chargement YouTube avant l'action de la personne (bureau comme mobile)
+    embedTrailer(trailerId, false);
   } else {
     el('playTrailerBtn')?.classList.add('hidden');
+    el('trailerNote')?.classList.add('hidden');
   }
 
   // ── Badge épisode — uniquement si statut STRICTEMENT "Currently Airing" ──

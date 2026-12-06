@@ -1157,7 +1157,9 @@ main { flex: 1; }
 }
 .unmute-btn:hover { background: rgba(8,7,15,0.8); }
 
-.trailer-left { display: flex; gap: 10px; }
+.trailer-left { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.trailer-note { font-size: 0.7rem; line-height: 1.4; color: rgba(236,234,248,0.6); font-weight: 300; max-width: 220px; }
+.trailer-note.hidden { display: none; }
 
 
 /* Fondu bas hero detail */
