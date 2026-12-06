@@ -1441,6 +1441,7 @@ main { flex: 1; }
 .netflix-link:hover     { border-color: #e50914; color: #e50914; }
 .adn-link:hover         { border-color: var(--cyan); color: var(--cyan); }
 .stream-icon { font-size: 1rem; line-height: 1; }
+.stream-note { margin-top: 10px; font-size: 0.7rem; line-height: 1.5; color: rgba(236,234,248,0.5); font-weight: 300; }
 
 /* ─────────────────────────────────────────────────────────
    RECOMMANDATIONS (anime.html)

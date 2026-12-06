@@ -1,4 +1,8 @@
 /**
+ * ARCHIVÉ (désactivé du déploiement, décembre 2026) : le préfixe "_" fait que Vercel n'en fait plus une fonction.
+ * Aucun code du site ne l'appelle ; les bandes-annonces utilisent trailer.youtube_id du fournisseur.
+ * Pour le réactiver : le renommer en api/youtube.js (attention à la limite de 12 fonctions).
+ *
  * /api/youtube.js — Proxy YouTube Data API v3
  * 
  * Cache la clé YouTube côté serveur.

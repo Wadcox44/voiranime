@@ -494,7 +494,9 @@ function renderDetail(anime) {
   const titleEnc   = encodeURIComponent(title);
   const crunchyUrl = `https://www.crunchyroll.com/search?q=${titleEnc}`;
   const netflixUrl = `https://www.netflix.com/search?q=${titleEnc}`;
-  const adnUrl     = `https://animedigitalnetwork.fr/video/search?q=${titleEnc}`;
+  // ADN : l'ancien domaine (animedigitalnetwork.fr) ne répond plus ; le motif de recherche du nouveau site
+  // n'est pas vérifié, donc lien vers l'accueil officiel plutôt qu'une recherche potentiellement cassée
+  const adnUrl     = 'https://animationdigitalnetwork.com/';
   function bindStream(elemId, platform, url) {
     const btn = el(elemId); if (!btn) return;
     btn.href = url;
