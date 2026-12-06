@@ -246,6 +246,13 @@ async function reject(db, ctx, row, from, dto, code) {
   return { state: 'failed', error: ok ? code : 'CANCEL_UNCONFIRMED', more: false };
 }
 
+// Message d'erreur Pi réduit et assaini (jamais une clé, graine ou jeton) pour le diagnostic de l'administrateur
+function piDetail(ctx, body) {
+  let t = String(body?.error_message || body?.message || body?.error || '').slice(0, 160);
+  for (const secret of [ctx.apiKey, process.env.PI_A2U_WALLET_SEED]) if (secret) t = t.split(secret).join('[masqué]');
+  return t.replace(/[^\p{L}\p{N} .,:;_'()\/-]/gu, ' ').trim() || null;
+}
+
 const wrongStale = (st) => ({ state: st, more: true });   // instantané périmé : on relit au prochain appel
 
 // Une étape pour un destinataire. Retourne { state, more }.
@@ -274,13 +281,14 @@ async function stepOne(db, ctx, row) {
       return reject(db, ctx, { ...row, state: 'creating' }, 'creating', r.body, 'ATTRIBUTION');
     }
     const uncertain = r.status === 0 || r.status >= 500;     // 4xx = refus net de Pi ; sinon un paiement a peut-être été créé
-    await ref.update({ lastError: uncertain ? 'CREATE_UNCERTAIN' : `CREATE_${r.status}`, createUncertain: uncertain });
+    await ref.update({ lastError: uncertain ? 'CREATE_UNCERTAIN' : `CREATE_${r.status}`, lastDetail: piDetail(ctx, r.body), createUncertain: uncertain });
     return { state: 'creating', error: uncertain ? 'CREATE_UNCERTAIN' : `CREATE_${r.status}`, more: false };
   }
 
   if (st === 'creating') {                                    // création perdue ou refusée : retrouver le paiement, jamais en doubler
     const list = await pi(ctx, '/payments/incomplete_server_payments');
     const arr = list.body?.incomplete_server_payments;
+    if (list.status === 401 || list.status === 403) return { state: st, error: 'PI_KEY_REFUSED', more: false };   // clé API refusée : rien n'a été créé, corriger la clé puis reprendre
     if (list.status !== 200 || !Array.isArray(arr)) return { state: st, error: 'PI_UNAVAILABLE', more: false };
     if (arr.length >= LIST_LIMIT) return { state: st, error: 'PI_LIST_TRUNCATED', more: false };
     const found = arr.find((p) => p?.user_uid === row.id && p?.metadata?.nonce === row.nonce);
@@ -432,7 +440,7 @@ async function stepComplete(db, ctx, ref, row) {
 
 // ── Action HTTP ───────────────────────────────────────────────────────────
 const short = (a) => (a ? `${a.slice(0, 5)}…${a.slice(-4)}` : null);
-const publicRow = (r) => ({ id: r.id, approved: r.approved === true, username: r.username, state: r.state, attempts: r.attempts || 0, wallet: short(r.toAddress), txid: r.txid ? `${r.txid.slice(0, 8)}…` : null, error: r.lastError || null });
+const publicRow = (r) => ({ id: r.id, approved: r.approved === true, username: r.username, state: r.state, attempts: r.attempts || 0, wallet: short(r.toAddress), txid: r.txid ? `${r.txid.slice(0, 8)}…` : null, error: r.lastError || null, detail: r.lastDetail || null });
 
 function reply(res, status, body) {
   res.setHeader('Cache-Control', 'no-store');
@@ -483,6 +491,13 @@ export async function a2uAction(req, res, action) {
         const ref = tests(db).doc(user.uid);
         if (!(await tx.get(ref)).exists) tx.create(ref, { username: name, state: 'pending', approved: false, attempts: 0, consentAt: now(), consentVersion: CONSENT_VERSION, order: now(), createdAt: now(), updatedAt: now() });
       });
+    }
+
+    if (action === 'a2u_selftest') {                          // admin : la clé API Testnet est-elle acceptée par Pi ? (lecture seule, aucun paiement)
+      if (!isAdmin) return reply(res, 403, { error: 'NOT_ALLOWED' });
+      const r = await pi(ctx, '/payments/incomplete_server_payments');
+      const k = ctx.apiKey;
+      return reply(res, 200, { role, selftest: { piStatus: r.status, ok: r.status === 200, detail: piDetail(ctx, r.body), keyLength: k.length, keyHasWhitespace: k !== k.trim() || /\s/.test(k) } });
     }
 
     if (action === 'a2u_approve' || action === 'a2u_revoke') {   // admin uniquement, transactionnel

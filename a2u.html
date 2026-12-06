@@ -55,6 +55,7 @@
     <p class="status" id="count"></p>
     <table><tbody id="rows"></tbody></table>
     <button id="btnAdminRefresh" type="button" class="sec" data-i18n="a2u.refresh">Actualiser</button>
+    <button id="btnSelftest" type="button" class="sec" data-i18n="a2u.selftest">Tester la clé Pi</button>
     <div id="log" aria-live="polite"></div>
   </section>
 </main>
@@ -71,7 +72,7 @@
   function line(text, cls) { var p = document.createElement('div'); p.textContent = text; if (cls) p.className = cls; $('log').prepend(p); }
   // Clés littérales (vérifiées par i18n-build --check) : jamais de clé construite par concaténation
   var STATE = { none: 'a2u.state.none', registered: 'a2u.state.registered', pending: 'a2u.state.pending', revoked: 'a2u.state.revoked', completed: 'a2u.state.completed', failed: 'a2u.state.failed', closed: 'a2u.state.closed' };
-  var ERR = { BALANCE_TOO_LOW: 'a2u.err.BALANCE_TOO_LOW', WALLET_NOT_FUNDED: 'a2u.err.WALLET_NOT_FUNDED', FEE_TOO_HIGH: 'a2u.err.FEE_TOO_HIGH', ATTRIBUTION: 'a2u.err.ATTRIBUTION', DUPLICATE_WALLET: 'a2u.err.DUPLICATE_WALLET', NOT_APPROVED: 'a2u.err.NOT_APPROVED', LIMIT: 'a2u.err.LIMIT', ALREADY_STARTED: 'a2u.err.ALREADY_STARTED', ANOTHER_ACTIVE: 'a2u.err.ANOTHER_ACTIVE' };
+  var ERR = { BALANCE_TOO_LOW: 'a2u.err.BALANCE_TOO_LOW', WALLET_NOT_FUNDED: 'a2u.err.WALLET_NOT_FUNDED', FEE_TOO_HIGH: 'a2u.err.FEE_TOO_HIGH', ATTRIBUTION: 'a2u.err.ATTRIBUTION', DUPLICATE_WALLET: 'a2u.err.DUPLICATE_WALLET', NOT_APPROVED: 'a2u.err.NOT_APPROVED', LIMIT: 'a2u.err.LIMIT', ALREADY_STARTED: 'a2u.err.ALREADY_STARTED', ANOTHER_ACTIVE: 'a2u.err.ANOTHER_ACTIVE', CREATE_401: 'a2u.err.CREATE_401', PI_KEY_REFUSED: 'a2u.err.PI_KEY_REFUSED', WAIT: 'a2u.err.WAIT' };
   function stateLabel(s) { return t(STATE[s] || 'a2u.state.processing'); }
   function errLabel(code) { return t(ERR[code] || 'a2u.err.GENERIC'); }
 
@@ -113,7 +114,7 @@
       var tb = $('rows'); tb.textContent = '';
       (d.rows || []).forEach(function (r) {
         var tr = document.createElement('tr');
-        [r.username, stateLabel(r.state), r.wallet || '', r.error || ''].forEach(function (v) { var td = document.createElement('td'); td.textContent = v; tr.appendChild(td); });
+        [r.username, stateLabel(r.state), r.wallet || '', (r.error || '') + (r.detail ? ' — ' + r.detail : '')].forEach(function (v) { var td = document.createElement('td'); td.textContent = v; tr.appendChild(td); });
         var act = document.createElement('td');
         function mk(label, fn) { var b = document.createElement('button'); b.type = 'button'; b.className = 'sec'; b.style.cssText = 'margin:2px 0;padding:8px 10px;min-height:40px'; b.textContent = label; b.onclick = fn; act.appendChild(b); }
         if (r.state === 'pending') mk(t('a2u.approve'), function () { act2('a2u_approve', r.id); });
@@ -123,6 +124,15 @@
         tr.appendChild(act); tb.appendChild(tr);
       });
     }
+  }
+
+  async function selftest() {
+    try {
+      var r = await api('a2u_selftest'), st = r.body.selftest;
+      if (r.status !== 200 || !st) line(errLabel(r.body.error) + ' ' + t('a2u.diag', [diagCode(r)]), 'err');
+      else if (st.ok) line(t('a2u.selftest_ok', [st.piStatus]), 'ok');
+      else line(t('a2u.selftest_ko', ['HTTP ' + st.piStatus + (st.detail ? ' · ' + st.detail : '') + (st.keyHasWhitespace ? ' · whitespace' : '') + ' · len ' + st.keyLength]), 'err');
+    } catch (e) { line(t('a2u.err.NETWORK'), 'err'); }
   }
 
   async function act2(action, id) {
@@ -186,7 +196,7 @@
   }
 
   document.addEventListener('DOMContentLoaded', function () {
-    $('btnConnect').onclick = connect; $('btnJoin').onclick = join; 
+    $('btnConnect').onclick = connect; $('btnJoin').onclick = join; $('btnSelftest').onclick = selftest; 
     $('btnRefresh').onclick = $('btnAdminRefresh').onclick = refresh;
     window.VA_ENV.resolvePi().then(function () {
       if (window.VA_ENV.pi.enabled && typeof window.Pi !== 'undefined') $('btnConnect').hidden = false;
