@@ -31,6 +31,7 @@ export const MAX_APPROVED = 7;            // testeurs approuvés au plus (deux d
 const MAX_ROWS = 20;                      // inscriptions enregistrées au plus (en attente comprises)
 const CONSENT_VERSION = 1;
 const MAX_ATTEMPTS = 3;
+const MAX_CREATE_TRIES = 6;               // refus nets de Pi consécutifs tolérés (aucun paiement créé à chaque fois)
 const TX_WINDOW_S = 180;                  // validité de la transaction (maxTime)
 const TX_MARGIN_MS = 90000;               // marge après maxTime avant de conclure à l'absence de transaction
 const CREATE_MARGIN_MS = 60000;           // attente avant de conclure qu'une création perdue n'a rien créé
@@ -281,8 +282,11 @@ async function stepOne(db, ctx, row) {
       return reject(db, ctx, { ...row, state: 'creating' }, 'creating', r.body, 'ATTRIBUTION');
     }
     const uncertain = r.status === 0 || r.status >= 500;     // 4xx = refus net de Pi ; sinon un paiement a peut-être été créé
-    await ref.update({ lastError: uncertain ? 'CREATE_UNCERTAIN' : `CREATE_${r.status}`, lastDetail: piDetail(ctx, r.body), createUncertain: uncertain });
-    return { state: 'creating', error: uncertain ? 'CREATE_UNCERTAIN' : `CREATE_${r.status}`, more: false };
+    const detail = piDetail(ctx, r.body);
+    // Le testeur n'a pas accordé l'accès à l'adresse du portefeuille : refus net, il doit se reconnecter (scope wallet_address)
+    const code = uncertain ? 'CREATE_UNCERTAIN' : (r.status === 401 && /wallet_address/i.test(detail || '')) ? 'WALLET_SCOPE' : `CREATE_${r.status}`;
+    await ref.update({ lastError: code, lastDetail: detail, createUncertain: uncertain, ...(code === 'WALLET_SCOPE' ? { createTries: Math.max(0, (row.createTries || 1) - 1) } : {}) });   // refus d'autorisation : ne consomme pas les essais
+    return { state: 'creating', error: code, more: false };
   }
 
   if (st === 'creating') {                                    // création perdue ou refusée : retrouver le paiement, jamais en doubler
@@ -302,7 +306,7 @@ async function stepOne(db, ctx, row) {
       await finish(db, row.id, 'creating', { state: 'failed', lastError: 'CREATE_UNCERTAIN' });
       return { state: 'failed', error: 'CREATE_UNCERTAIN', more: false };
     }
-    if ((row.createTries || 0) >= MAX_ATTEMPTS) {
+    if ((row.createTries || 0) >= MAX_CREATE_TRIES) {
       await finish(db, row.id, 'creating', { state: 'failed', lastError: row.lastError || 'CREATE_FAILED' });
       return { state: 'failed', error: 'CREATE_FAILED', more: false };
     }
@@ -533,7 +537,7 @@ export async function a2uAction(req, res, action) {
     // a2u_status (et fin de join / approve / revoke)
     const rows = await allTests(db), done = await doneList(db);
     const me = rows.find((r) => r.id === user.uid);
-    const body = { role, state: me?.state || 'none', open: windowOpen(cfg), canJoin: !me && windowOpen(cfg) && rows.length < MAX_ROWS, done: done.length >= TARGET };
+    const body = { role, state: me?.state || 'none', needsReauth: me?.lastError === 'WALLET_SCOPE' && !me?.paymentId, open: windowOpen(cfg), canJoin: !me && windowOpen(cfg) && rows.length < MAX_ROWS, done: done.length >= TARGET };
     if (isAdmin) {
       body.target = TARGET;
       body.maxApproved = MAX_APPROVED;
