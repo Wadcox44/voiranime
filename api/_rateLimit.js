@@ -54,6 +54,9 @@ export async function checkRateLimit(req, namespace = 'default', maxRequests = 3
         expireAt: new Date(windowStart + 24 * 3600 * 1000), // pour une politique TTL Firestore
       });
       return false;
+    }).then(async (limited) => {
+      if (!limited) await maybeClean();
+      return limited;
     });
   } catch (e) {
     console.error('[rate-limit] Error:', e.message);
@@ -61,14 +64,37 @@ export async function checkRateLimit(req, namespace = 'default', maxRequests = 3
   }
 }
 
-// Nettoyage des vieilles entrées (appelé depuis cron-stats)
-export async function cleanRateLimits() {
+// Nettoyage opportuniste et borné des compteurs expirés (aucun cron, pas de TTL payant) :
+// au plus une passe toutes les 2 minutes par instance, une requête sur dix, 40 documents,
+// abandon après 1,5 s. Une erreur ou une lenteur ne change jamais la réponse à la personne.
+const CLEAN_EVERY_MS = 2 * 60 * 1000;
+const CLEAN_ODDS = 10;
+const CLEAN_BATCH = 40;
+const CLEAN_MAX_MS = 1500;
+let lastClean = 0;
+
+async function maybeClean() {
+  if (Math.floor(Math.random() * CLEAN_ODDS) !== 0 || Date.now() - lastClean < CLEAN_EVERY_MS) return;
+  lastClean = Date.now();
+  let timer;
+  try {
+    await Promise.race([
+      cleanRateLimits(CLEAN_BATCH),
+      new Promise((resolve) => { timer = setTimeout(resolve, CLEAN_MAX_MS); }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// Supprime au plus `max` compteurs dont la fenêtre date de plus de 24 h ; retourne le nombre supprimé
+export async function cleanRateLimits(max = 500) {
   try {
     const db      = getFirestore();
     const cutoff  = Date.now() - 24 * 3600 * 1000; // entrées > 24h
     const snap    = await db.collection('_ratelimits')
       .where('windowStart', '<', cutoff)
-      .limit(500)
+      .limit(Math.min(Math.max(Math.floor(max) || 0, 1), 500))
       .get();
     if (snap.empty) return 0;
     const batch = db.batch();
