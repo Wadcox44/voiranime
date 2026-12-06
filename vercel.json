@@ -1,5 +1,21 @@
 {
   "version": 2,
   "cleanUrls": true,
-  "trailingSlash": false
+  "trailingSlash": false,
+  "rewrites": [
+    {
+      "source": "/validation-key.txt",
+      "has": [
+        {
+          "type": "host",
+          "value": "voiranime-git-dev-wadcoxs-projects.vercel.app"
+        }
+      ],
+      "destination": "/validation-key.testnet.txt"
+    },
+    {
+      "source": "/validation-key.txt",
+      "destination": "/validation-key.main.txt"
+    }
+  ]
 }

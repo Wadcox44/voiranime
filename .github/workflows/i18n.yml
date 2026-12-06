@@ -20,3 +20,5 @@ jobs:
           node-version: 20
       - name: Vérifier les traductions (lecture seule)
         run: node scripts/i18n-build.mjs --check
+      - name: Clés de validation de domaine (DEV/MAIN séparées)
+        run: node scripts/check-validation-keys.mjs
