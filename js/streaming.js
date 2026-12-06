@@ -28,7 +28,12 @@
       home: 'https://animationdigitalnetwork.com/',
     },
   };
-  const JUSTWATCH_CLICK = 'click.justwatch.com';
+  // Redirecteurs connus, jamais utilisés comme destination : seule leur destination interne (paramètre indiqué)
+  // est extraite puis soumise à la même validation stricte. Au plus 2 niveaux ; hôte exact ; paramètre absent ou invalide ⇒ entrée ignorée.
+  // Le redirecteur Impact de Crunchyroll (crunchyroll.pxf.io) utilise le paramètre standard `u` (format non confirmé par un JSON réel
+  // dans nos tests : s'il diffère, l'entrée est simplement ignorée et le lien retombe sur la recherche).
+  const WRAPPERS = { 'click.justwatch.com': 'r', 'crunchyroll.pxf.io': 'u' };
+  const MAX_UNWRAP = 2;
 
   function parseHttps(value) {
     if (typeof value !== 'string' || value.length > 2000 || /[\s"'<>`\\]/.test(value)) return null;
@@ -43,10 +48,14 @@
     if (!entry || typeof entry.url !== 'string') return null;
     let u = parseHttps(entry.url); if (!u) return null;
     let country = (u.searchParams.get('uct_country') || '').toLowerCase().slice(0, 2);
-    if (u.hostname === JUSTWATCH_CLICK) {
-      u = parseHttps(u.searchParams.get('r')); // jamais de lien vers JustWatch lui-même
-      if (!u) return null;
-    } else if (/(^|\.)justwatch\.com$/.test(u.hostname)) return null;
+    for (let depth = 0; WRAPPERS[u.hostname]; depth++) {
+      if (depth >= MAX_UNWRAP) return null;
+      const inner = parseHttps(u.searchParams.get(WRAPPERS[u.hostname])); // jamais de lien vers le redirecteur lui-même
+      if (!inner) return null;
+      if (!country) country = (inner.searchParams.get('uct_country') || '').toLowerCase().slice(0, 2);
+      u = inner;
+    }
+    if (/(^|\.)(justwatch\.com|pxf\.io)$/.test(u.hostname)) return null;
     for (const [platform, def] of Object.entries(PLATFORMS)) {
       if (!def.hosts.some((h) => u.hostname === h || u.hostname.endsWith('.' + h))) continue;
       const rank = def.paths.findIndex((re) => re.test(u.pathname));

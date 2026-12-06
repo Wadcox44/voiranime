@@ -286,6 +286,8 @@ async function buildStats(db, range = '7d') {
 // ── Anti-spam : store en mémoire (reset à chaque cold start) ─────────────
 // Pour un anti-spam persistant, utiliser Firestore. Ici on utilise _rateLimit.js
 // qui gère déjà la limite par IP.
+// Marge sous les 100 e-mails/jour de l'offre gratuite Resend
+const CONTACT_DAILY_CAP = 40;
 const CONTACT_SUBJECTS = [
   'bug_technique','probleme_video','anime_manquant','suggestion',
   'probleme_abonnement','compte_pi','partenariat','business','autre'
@@ -412,6 +414,11 @@ async function actionContact(req, res) {
     return res.status(503).json({ error: 'Service email non configuré.', code: 'UNAVAILABLE' });
   }
 
+  // Plafond global quotidien (offre gratuite Resend : 100 e-mails/jour) ; ne compte que des messages valides, juste avant l'envoi
+  if (await checkRateLimit(req, 'contactglobal', CONTACT_DAILY_CAP, 86400, { failClosed: true, global: true })) {
+    return res.status(429).json({ error: 'Limite quotidienne atteinte.', code: 'DAILY_CAP' });
+  }
+
   let r;
   try { r = await fetch('https://api.resend.com/emails', {
     signal: AbortSignal.timeout(8000),
@@ -435,9 +442,8 @@ async function actionContact(req, res) {
   try {
     const db = getFirestore();
     await db.collection('contacts').add({
-      subject, priority, piUserId: piUserId || null,
-      piUsername: piUsername || null,
-      anime: anime || null,
+      // Métadonnées sans identité, conformément à la politique de confidentialité
+      subject, priority,
       messageLength: msgClean.length,
       sentAt: FieldValue.serverTimestamp(),
     });

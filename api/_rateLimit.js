@@ -32,11 +32,11 @@ function hashIP(ip) {
 }
 
 // failClosed : en cas d'erreur, refuser (écritures et opérations sensibles)
-export async function checkRateLimit(req, namespace = 'default', maxRequests = 30, windowSeconds = 60, { failClosed = false } = {}) {
+export async function checkRateLimit(req, namespace = 'default', maxRequests = 30, windowSeconds = 60, { failClosed = false, global = false } = {}) {
   try {
     const db       = getFirestore();
     const windowMs = windowSeconds * 1000;
-    const docRef   = db.collection('_ratelimits').doc(`${namespace}_${hashIP(getIP(req))}`);
+    const docRef   = db.collection('_ratelimits').doc(`${namespace}_${global ? 'all' : hashIP(getIP(req))}`); // global : compteur commun à tous les visiteurs
 
     // Transaction : 1 lecture + 1 écriture ; aucune écriture une fois la limite atteinte
     return await db.runTransaction(async (tx) => {

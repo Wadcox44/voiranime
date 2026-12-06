@@ -695,7 +695,7 @@ body {
   var form = document.getElementById('cForm'), btn = document.getElementById('cSubmitBtn'), err = document.getElementById('cErrorMsg');
   var wrap = document.getElementById('cFormWrap'), ok = document.getElementById('cSuccessScreen'), fb = document.getElementById('cMailFallback');
   var shownAt = Date.now(), ANIME = ['anime_manquant', 'probleme_video', 'bug_technique'];
-  var CODES = ['IDENTITY', 'SUBJECT', 'TOO_SHORT', 'TOO_LONG', 'SPAM', 'TOO_FAST', 'RATE_LIMITED', 'UNAVAILABLE', 'SEND_FAILED', 'NETWORK'];
+  var CODES = ['IDENTITY', 'SUBJECT', 'TOO_SHORT', 'TOO_LONG', 'SPAM', 'TOO_FAST', 'RATE_LIMITED', 'DAILY_CAP', 'UNAVAILABLE', 'SEND_FAILED', 'NETWORK'];
 
   document.getElementById('cSubject').addEventListener('change', function () {
     document.getElementById('cAnimeField').style.display = ANIME.indexOf(this.value) !== -1 ? 'block' : 'none';
@@ -703,7 +703,7 @@ body {
   function fail(code) {
     code = CODES.indexOf(code) !== -1 ? code : 'SEND_FAILED';
     err.textContent = T('contact.err.' + code, code);
-    fb.style.display = (code === 'UNAVAILABLE' || code === 'SEND_FAILED' || code === 'NETWORK') ? 'inline-flex' : 'none';
+    fb.style.display = (code === 'UNAVAILABLE' || code === 'DAILY_CAP' || code === 'SEND_FAILED' || code === 'NETWORK') ? 'inline-flex' : 'none';
   }
   form.addEventListener('submit', function (e) {
     e.preventDefault(); err.textContent = ''; fb.style.display = 'none';
