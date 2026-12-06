@@ -15,7 +15,7 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { getFirestore } from 'firebase-admin/firestore';
 import { Keypair, TransactionBuilder, Account, Operation, Asset, Memo, Transaction } from 'stellar-base';
-import { envName, piSandboxEnabled, serviceAllowed } from './_env.js';
+import { envName, piSandboxEnabled, serviceAllowed, FEATURES } from './_env.js';
 import { requirePiUser } from './_auth.js';
 import { checkRateLimit } from './_rateLimit.js';
 
@@ -50,15 +50,26 @@ const now = () => Date.now();
 const log = (evt, f = {}) => console.log('[a2u]', JSON.stringify({ evt, ...f }));   // jamais de secret ici
 
 // ── Contexte : tout doute = fermé ─────────────────────────────────────────
-export function a2uContext(req) {
-  if (envName() !== 'development' || !piSandboxEnabled(req)) return null;
-  if (process.env.PI_A2U_ENABLED !== 'true' || !serviceAllowed('a2u')) return null;
+// Contrôles AVANT authentification : aucun détail n'est donné à un appelant anonyme.
+function preCheck(req) {
+  if (FEATURES.a2u === false) return 'FEATURE';
+  if (envName() !== 'development') return 'ENV';
+  if (!piSandboxEnabled(req)) return 'SANDBOX';
+  return null;
+}
+const REQUIRED = ['PI_A2U_ENABLED', 'PI_TESTNET_API_KEY', 'PI_TESTNET_WALLET', 'PI_A2U_WALLET_SEED'];
+// Contrôles APRÈS authentification Pi : { ctx } ou { stage, missing? } (noms de variables seulement, jamais de valeurs)
+export function a2uCheck(req) {
+  if (process.env.PI_A2U_ENABLED !== 'true') return { stage: 'A2U_FLAG' };
+  const missing = REQUIRED.filter((n) => !process.env[n]);
+  if (missing.length) return { stage: 'VARS', missing };
+  if (!serviceAllowed('a2u')) return { stage: 'FIREBASE' };
   const apiKey = process.env.PI_TESTNET_API_KEY, wallet = process.env.PI_TESTNET_WALLET;
-  if (!apiKey || !ADDRESS.test(wallet || '')) return null;
+  if (!ADDRESS.test(wallet)) return { stage: 'WALLET_FORMAT' };
   let keypair;
-  try { keypair = Keypair.fromSecret(process.env.PI_A2U_WALLET_SEED || ''); } catch { return null; }
-  if (keypair.publicKey() !== wallet) return null;   // la graine doit correspondre au portefeuille Testnet déclaré
-  return { apiKey, wallet, keypair };
+  try { keypair = Keypair.fromSecret(process.env.PI_A2U_WALLET_SEED); } catch { return { stage: 'SEED_FORMAT' }; }
+  if (keypair.publicKey() !== wallet) return { stage: 'SEED_MISMATCH' };   // la graine doit correspondre au portefeuille Testnet déclaré
+  return { ctx: { apiKey, wallet, keypair } };
 }
 
 // ── Réseau ────────────────────────────────────────────────────────────────
@@ -88,14 +99,15 @@ const activeRef = (db) => db.collection('a2u_meta').doc('active');
 async function loadConfig(db) {
   const d = await db.collection('config').doc('a2u').get();
   const c = d.exists ? d.data() : null;
-  if (!c || c.enabled !== true) return null;
+  if (!c) return { stage: 'CONFIG_ABSENT' };
+  if (c.enabled !== true) return { stage: 'CONFIG_DISABLED' };
   const list = (v, f) => Array.isArray(v) ? v.filter((x) => typeof x === 'string' && x).map(f) : [];
   const adminUids = list(c.adminUids, (x) => x.trim()).filter((x) => UIDRE.test(x));
   const admins = list(c.admins, (x) => x.trim().toLowerCase());
-  if (!adminUids.length && !admins.length) return null;     // sans administrateur : fermé
+  if (!adminUids.length && !admins.length) return { stage: 'CONFIG_NO_ADMIN' };     // sans administrateur : fermé
   const ts = (v) => (typeof v === 'number' ? v : typeof v === 'string' ? Date.parse(v) : NaN);
   const invite = typeof c.invite === 'string' && c.invite.length >= 8 && c.invite.length <= 64 ? c.invite : null;
-  return { adminUids, admins, opensAt: ts(c.opensAt), closesAt: ts(c.closesAt), invite };
+  return { cfg: { adminUids, admins, opensAt: ts(c.opensAt), closesAt: ts(c.closesAt), invite } };
 }
 const windowOpen = (cfg) => Number.isFinite(cfg.opensAt) && Number.isFinite(cfg.closesAt) && now() >= cfg.opensAt && now() < cfg.closesAt;
 const sameSecret = (a, b) => typeof a === 'string' && typeof b === 'string'
@@ -427,18 +439,28 @@ function reply(res, status, body) {
   return res.status(status).json(body);
 }
 
+// Fermeture : journal serveur (étape seulement, aucune valeur) ; l'étape n'est donnée qu'à un utilisateur Pi authentifié
+function closed(res, stage, extra = {}) {
+  console.log('[a2u]', JSON.stringify({ evt: 'closed', stage, ...extra }));
+  return reply(res, 503, { error: 'A2U_DISABLED', ...(stage ? { stage, ...extra } : {}) });
+}
+
 export async function a2uAction(req, res, action) {
   if (req.method !== 'POST') return reply(res, 405, { error: 'METHOD_NOT_ALLOWED' });
-  const ctx = a2uContext(req);
-  if (!ctx) return reply(res, 503, { error: 'A2U_DISABLED' });
+  const pre = preCheck(req);
+  if (pre) { console.log('[a2u]', JSON.stringify({ evt: 'closed', stage: pre })); return reply(res, 503, { error: 'A2U_DISABLED' }); }   // anonyme : rien de plus
   if (await checkRateLimit(req, 'a2u', 90, 60, { failClosed: true })) return reply(res, 429, { error: 'RATE_LIMITED' });
 
   const user = await requirePiUser(req, res, { allowSandbox: true });
   if (!user) return;                                          // réponse d'erreur déjà envoyée
+  const chk = a2uCheck(req);
+  if (!chk.ctx) return closed(res, chk.stage, chk.missing ? { missing: chk.missing } : {});
+  const ctx = chk.ctx;
   const db = getFirestore();
-  let cfg;
-  try { cfg = await loadConfig(db); } catch { return reply(res, 503, { error: 'A2U_DISABLED' }); }
-  if (!cfg) return reply(res, 503, { error: 'A2U_DISABLED' });   // interrupteur Firestore fermé
+  let loaded;
+  try { loaded = await loadConfig(db); } catch { return closed(res, 'FIRESTORE'); }
+  if (!loaded.cfg) return closed(res, loaded.stage);          // interrupteur Firestore fermé / document absent
+  const cfg = loaded.cfg;
 
   const name = user.username.toLowerCase();
   const isAdmin = cfg.adminUids.length ? cfg.adminUids.includes(user.uid) : cfg.admins.includes(name);   // UID vérifié préféré

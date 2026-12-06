@@ -457,7 +457,7 @@ export default async function handler(req, res) {
 
   // Aucun accès aux données ni appel externe sans configuration valide
   const a2uRequested = req.method === 'POST' && typeof req.body?.action === 'string' && /^a2u_(status|join|advance|approve|revoke)$/.test(req.body.action);
-  const service = a2uRequested ? 'a2u' : req.method === 'POST' && req.body?.action === 'contact' ? 'contact' : 'admin';
+  const service = a2uRequested ? 'data' : req.method === 'POST' && req.body?.action === 'contact' ? 'contact' : 'admin';
   if (!requireService(res, service)) return;
   // A2U : identité Pi vérifiée côté serveur + liste blanche Firestore ; jamais le secret admin
   if (a2uRequested) {

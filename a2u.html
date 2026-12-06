@@ -75,6 +75,20 @@
   function stateLabel(s) { return t(STATE[s] || 'a2u.state.processing'); }
   function errLabel(code) { return t(ERR[code] || 'a2u.err.GENERIC'); }
 
+  // Message selon le statut HTTP réel + code technique (statut, erreur, étape, variables manquantes : jamais de valeur)
+  function diagCode(r) {
+    var b = r.body || {}, bits = ['HTTP ' + r.status];
+    if (b.error) bits.push(String(b.error).slice(0, 40));
+    if (b.stage) bits.push(String(b.stage).slice(0, 40));
+    if (Array.isArray(b.missing)) bits.push(b.missing.slice(0, 6).map(function (x) { return String(x).slice(0, 40); }).join(','));
+    return bits.join(' · ');
+  }
+  function httpMessage(r) {
+    var main = r.status === 401 ? t('a2u.http_401') : r.status === 403 ? t('a2u.not_allowed') : r.status === 429 ? t('a2u.http_429')
+      : r.status >= 500 && r.status !== 503 ? t('a2u.http_500') : t('a2u.closed');
+    return main + ' ' + t('a2u.diag', [diagCode(r)]);
+  }
+
   // Seul appel serveur : action fixe + jeton Pi ; le serveur vérifie l'identité et la liste blanche
   async function api(action, extra) {
     var res = await window.VA_ENV.fetch('/api/admin', {
@@ -114,7 +128,7 @@
   async function act2(action, id) {
     try {
       var r = await api(action, { uid: id });
-      if (r.status !== 200) line(errLabel(r.body.error), 'err');
+      if (r.status !== 200) line(errLabel(r.body.error) + ' ' + t('a2u.diag', [diagCode(r)]), 'err');
     } catch (e) { line(t('a2u.err.NETWORK'), 'err'); }
     refresh();
   }
@@ -122,8 +136,7 @@
   async function refresh() {
     try {
       var r = await api('a2u_status');
-      if (r.status === 403) { say($('msg'), t('a2u.not_allowed'), 'err'); $('part').hidden = true; return; }
-      if (r.status !== 200) { say($('msg'), t('a2u.closed'), 'warn'); $('part').hidden = true; return; }
+      if (r.status !== 200) { say($('msg'), httpMessage(r), r.status === 503 ? 'warn' : 'err'); $('part').hidden = true; return; }
       $('login').hidden = true; $('part').hidden = false; render(r.body);
     } catch (e) { say($('msg'), t('a2u.err.NETWORK'), 'err'); }
   }
@@ -147,7 +160,7 @@
     try {
       for (var i = 0; i < 40; i++) {
         var r = await api('a2u_advance', { uid: id }), b = r.body;
-        if (r.status !== 200) { line(errLabel(b.error), 'err'); break; }
+        if (r.status !== 200) { line(errLabel(b.error) + ' ' + t('a2u.diag', [diagCode(r)]), 'err'); break; }
         if (b.done) { line(t('a2u.target_reached'), 'ok'); break; }
         if (b.blocked) { line(t('a2u.blocked'), 'err'); break; }
         if (b.idle) { line(t('a2u.idle'), 'warn'); break; }
@@ -167,7 +180,7 @@
     try { if (!$('consent').checked) { say($('msg'), t('a2u.consent_needed'), 'warn'); $('btnJoin').disabled = false; return; }
       var r = await api('a2u_join', { consent: true, invite: invite });
       if (r.status === 200) { if (r.body.state === 'closed') say($('msg'), r.body.reason === 'FULL' ? t('a2u.full') : t('a2u.window_closed'), 'warn'); else { render(r.body); say($('msg'), t('a2u.after_join'), 'ok'); } }
-      else say($('msg'), r.body.error === 'INVITE_INVALID' ? t('a2u.invite_bad') : t('a2u.closed'), 'warn'); }
+      else say($('msg'), r.body.error === 'INVITE_INVALID' ? t('a2u.invite_bad') : httpMessage(r), 'warn'); }
     catch (e) { say($('msg'), t('a2u.err.NETWORK'), 'err'); }
     $('btnJoin').disabled = false; refresh();
   }

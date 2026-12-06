@@ -396,5 +396,9 @@
   "a2u.err.NOT_APPROVED": ["Testeur non validé.", "Tester not approved.", "Tester no validado.", "Tester nicht freigegeben."],
   "a2u.err.LIMIT": ["Maximum de testeurs validés atteint.", "Maximum approved testers reached.", "Máximo de testers validados alcanzado.", "Maximale Zahl freigegebener Tester erreicht."],
   "a2u.err.ALREADY_STARTED": ["Envoi déjà commencé : impossible d'annuler.", "Sending already started: cannot revoke.", "Envío ya iniciado: no se puede anular.", "Senden hat begonnen: Widerruf nicht möglich."],
-  "a2u.err.ANOTHER_ACTIVE": ["Un autre envoi est en cours : termine-le d'abord.", "Another send is in progress: finish it first.", "Hay otro envío en curso: termínalo primero.", "Ein anderer Versand läuft: schließe ihn zuerst ab."]
+  "a2u.err.ANOTHER_ACTIVE": ["Un autre envoi est en cours : termine-le d'abord.", "Another send is in progress: finish it first.", "Hay otro envío en curso: termínalo primero.", "Ein anderer Versand läuft: schließe ihn zuerst ab."],
+  "a2u.diag": ["Diagnostic : {0}", "Diagnostic: {0}", "Diagnóstico: {0}", "Diagnose: {0}"],
+  "a2u.http_401": ["Connexion Pi non validée par le serveur. Reconnecte-toi.", "Pi sign-in not accepted by the server. Sign in again.", "El servidor no validó la conexión Pi. Vuelve a conectarte.", "Pi-Anmeldung vom Server nicht akzeptiert. Melde dich erneut an."],
+  "a2u.http_429": ["Trop de demandes. Attends une minute.", "Too many requests. Wait a minute.", "Demasiadas solicitudes. Espera un minuto.", "Zu viele Anfragen. Warte eine Minute."],
+  "a2u.http_500": ["Erreur interne du serveur. Réessaie.", "Internal server error. Try again.", "Error interno del servidor. Inténtalo de nuevo.", "Interner Serverfehler. Versuche es erneut."]
 }
