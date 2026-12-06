@@ -215,11 +215,16 @@ async function request(key) {
 
 // Personnages et recommandations n'ont pas de classification : le titre parent est vérifié
 // d'abord. Titre exclu, introuvable ou vérification impossible : rien n'est servi.
+// Personnages : refusés aussi tant que le titre n'a pas de classification (fiche, elle, accessible).
 const CHILD = /^\/anime\/(\d+)\/(characters|recommendations)(\?|$)/;
 
-async function checkParent(id, options) {
+async function checkParent(id, options, needsRating) {
   const parent = await providerGet(`/anime/${id}/full`, options);
   if (parent?.data?.mal_id !== Number(id)) throw new ProviderError(502, 'unverified');
+  // Personnages et illustrations : seulement si la classification du titre est connue
+  if (needsRating && !(typeof parent.data.rating === 'string' && parent.data.rating.trim())) {
+    throw new ProviderError(404, 'unclassified');
+  }
   return parent;
 }
 
@@ -292,7 +297,7 @@ export async function providerGet(path, options = {}) {
   const { key, list } = route;
   const child = CHILD.exec(key);
   if (!child) return read(key, list, options);
-  const parent = await checkParent(child[1], options);
+  const parent = await checkParent(child[1], options, child[2] === 'characters');
   const data = await read(key, list, options);
   return isStale(parent) && !isStale(data) ? markStale(data) : data;
 }
