@@ -13,6 +13,7 @@ const SEEN_INTERVAL_MS = 12 * 3600 * 1000;  // au plus une mise à jour de lastS
 const WINDOW_MS = 60 * 1000;
 const MAX_PER_WINDOW = 30;                  // connexions, par IP et par instance, avant tout appel externe
 const MAX_LIBRARY = 120;                    // bibliothèque, par IP puis par compte
+const MAX_CREATE_PER_HOUR = 20;             // créations de compte par IP et par heure (réseaux mobiles partagés) ; refus en cas de doute
 const hits = new Map();
 
 const clientIp = (req) => req.headers?.['x-real-ip'] || req.headers?.['x-forwarded-for']?.split(',')[0]?.trim() || 'unknown';
@@ -76,7 +77,7 @@ export default async function handler(req, res) {
     let doc = await ref.get();
 
     // Création de compte : limite supplémentaire, refus en cas de doute
-    if (!doc.exists && await checkRateLimit(req, 'account-create', 5, 3600, { failClosed: true })) {
+    if (!doc.exists && await checkRateLimit(req, 'account-create', MAX_CREATE_PER_HOUR, 3600, { failClosed: true })) {
       return res.status(429).json({ error: 'TOO_MANY_REQUESTS' });
     }
 
