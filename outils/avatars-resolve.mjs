@@ -2,6 +2,9 @@
 // Contrôle complet du catalogue d'avatars auprès de Jikan : pour chaque identifiant, nom réel, image et séries.
 // Sortie JSON sur stdout (aucune écriture, aucun secret). Lancé par .github/workflows/avatars-verify.yml ou à la main : node outils/avatars-resolve.mjs
 import fs from 'node:fs';
+import { execFileSync } from 'node:child_process';
+// curl -4 : le fetch Node expire (ETIMEDOUT) sur les exécuteurs GitHub en IPv6
+function get(url) { try { const o = execFileSync('curl', ['-4', '-sS', '-m', '20', '-w', '\n%{http_code}', url], { encoding: 'utf8' }); const i = o.lastIndexOf('\n'); return { status: Number(o.slice(i + 1)), body: o.slice(0, i) }; } catch (e) { return { status: 0, body: '', err: String(e.message).split('\n')[0].slice(0, 60) }; } }
 const data = JSON.parse(fs.readFileSync(new URL('../data/avatars.json', import.meta.url), 'utf8'));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const ids = new Map();
@@ -12,11 +15,11 @@ for (const it of ids.values()) {
   let rec = { ...it, status: 'INJOIGNABLE' };
   for (let t = 0; t < 4; t++) {
     try {
-      const r = await fetch('https://api.jikan.moe/v4/characters/' + it.id + '/full');
+      const r = get('https://api.jikan.moe/v4/characters/' + it.id + '/full'); if (!r.status) { rec.status = 'ERR ' + r.err; await sleep(1500); continue; }
       if (r.status === 429) { await sleep(2500); continue; }
       if (r.status === 404) { rec.status = 'INTROUVABLE'; break; }
-      if (!r.ok) { rec.status = 'HTTP ' + r.status; await sleep(1500); continue; }
-      const j = (await r.json()).data;
+      if (r.status < 200 || r.status >= 300) { rec.status = 'HTTP ' + r.status; await sleep(1500); continue; }
+      const j = JSON.parse(r.body).data;
       const img = j?.images?.jpg?.image_url || '';
       const m = img.match(/\/images\/characters\/(\d+\/\d+)\.jpg/);
       rec = { ...it, status: 'OK', name: j.name, nameKanji: j.name_kanji || '', img: m ? m[1] : img, animes: (j.anime || []).slice(0, 4).map((a) => a.anime?.title) };
