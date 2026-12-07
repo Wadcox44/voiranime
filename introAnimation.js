@@ -28,14 +28,18 @@
 
   function _shouldPlay() {
     if (CONFIG.mode === 'always')  return true;
-    if (CONFIG.mode === 'once')    return !localStorage.getItem(KEYS.once);
-    if (CONFIG.mode === 'session') return !sessionStorage.getItem(KEYS.session);
+    try {
+      if (CONFIG.mode === 'once')    return !localStorage.getItem(KEYS.once);
+      if (CONFIG.mode === 'session') return !sessionStorage.getItem(KEYS.session);
+    } catch (e) { return false; }   // stockage indisponible : pas d'intro, le site s'affiche
     return true;
   }
 
   function _markPlayed() {
-    if (CONFIG.mode === 'once')    localStorage.setItem(KEYS.once, '1');
-    if (CONFIG.mode === 'session') sessionStorage.setItem(KEYS.session, '1');
+    try {
+      if (CONFIG.mode === 'once')    localStorage.setItem(KEYS.once, '1');
+      if (CONFIG.mode === 'session') sessionStorage.setItem(KEYS.session, '1');
+    } catch (e) {}
   }
 
   function _easeOut(t)  { return 1 - Math.pow(1 - t, 4); }
@@ -61,6 +65,14 @@
         'cursor:pointer;',
         'transition:opacity 0.5s ease;',
       '}',
+      '#va-intro-bg {',
+        'position:absolute; inset:0; pointer-events:none;',
+        'background:radial-gradient(circle 65vw at 50% 50%, rgba(30,4,42,0.5) 0, rgba(0,0,0,0) 100%);',
+        'opacity:0; transition:opacity 0.6s linear;',
+      '}',
+      '#va-intro-bg.on { opacity:1; }',
+      /* Le site, masqué sous l'intro, ne fait aucun travail d'animation pendant celle-ci */
+      'html.va-intro-on body, html.va-intro-on body * { animation-play-state:paused !important; }',
       '#va-intro-canvas {',
         'position:absolute; inset:0;',
         'width:100%; height:100%;',
@@ -122,6 +134,7 @@
     ov.id = 'va-intro-overlay';
     ov.setAttribute('aria-hidden', 'true');
     ov.innerHTML = [
+      '<div id="va-intro-bg"></div>',
       '<canvas id="va-intro-canvas"></canvas>',
       '<div id="va-intro-logo">',
         '<div id="va-intro-wordmark">',
@@ -138,6 +151,7 @@
   function _run(ov, onDone) {
     var cv      = document.getElementById('va-intro-canvas');
     var ctx     = cv.getContext('2d');
+    if (!ctx) throw new Error('canvas indisponible');
     var logo    = document.getElementById('va-intro-logo');
     var anime   = document.getElementById('va-intro-anime');
 
@@ -164,7 +178,9 @@
           o: 0, maxO: 0.25 + Math.random() * 0.32,
           born: Math.random() * 250,
           hue: 338 + Math.random() * 25,
+          fill: '',
         });
+        arr[i].fill = 'hsl(' + arr[i].hue + ',72%,82%)';
       }
       return arr;
     })();
@@ -174,6 +190,7 @@
     var animId  = null;
     var logoShown = false;
     var timers  = [];
+    var bgOn = false, glowSet = false, lastT = 0, frames = 0, slow = 0;
 
     var T_BLADE  = 300;
     var T_IMPACT = 720;
@@ -185,15 +202,13 @@
       var p  = Math.min(el / dur, 1);
 
       ctx.clearRect(0, 0, W, H);
-      ctx.fillStyle = '#000';
-      ctx.fillRect(0, 0, W, H);
+      if (!bgOn) { bgOn = true; document.getElementById('va-intro-bg').classList.add('on'); }
 
-      /* Fond rose/nuit */
-      var bg = ctx.createRadialGradient(W/2, H/2, 0, W/2, H/2, W * 0.65);
-      bg.addColorStop(0, 'rgba(30,4,42,' + Math.min(el/600, 0.5) + ')');
-      bg.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = bg;
-      ctx.fillRect(0, 0, W, H);
+      /* Qualité adaptative : si les 20 premières images sont lentes (téléphone modeste), moins de pétales */
+      if (lastT) {
+        if (frames < 20) { slow += now - lastT; frames++; if (frames === 20 && slow / 20 > 28) petals.length = Math.min(petals.length, 14); }
+      }
+      lastT = now;
 
       /* Pétales */
       petals.forEach(function(pt) {
@@ -203,15 +218,16 @@
         pt.rot += pt.vrot;
         pt.o = Math.min(pt.o + 0.008, pt.maxO);
         if (pt.y > H + 12) { pt.y = -12; pt.x = Math.random() * W; pt.o = 0; pt.born = el + 150; }
-        ctx.save();
-        ctx.translate(pt.x, pt.y);
-        ctx.rotate(pt.rot);
+        var cs = Math.cos(pt.rot), sn = Math.sin(pt.rot);
+        ctx.setTransform(cs, sn, -sn, cs, pt.x, pt.y);
+        ctx.globalAlpha = pt.o;
         ctx.beginPath();
         ctx.ellipse(0, 0, pt.r, pt.r * 1.65, 0, 0, Math.PI * 2);
-        ctx.fillStyle = 'hsla(' + pt.hue + ',72%,82%,' + pt.o + ')';
+        ctx.fillStyle = pt.fill;
         ctx.fill();
-        ctx.restore();
       });
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.globalAlpha = 1;
 
       /* Lame horizontale */
       if (el >= T_BLADE && el < T_IMPACT + 150) {
@@ -301,9 +317,9 @@
       }
 
       /* Glow cyan */
-      if (el >= T_GLOW) {
-        var gp = _smooth(Math.min((el - T_GLOW) / 600, 1));
-        anime.style.textShadow = '0 0 35px rgba(34,211,238,' + (0.55 * gp) + '),0 0 70px rgba(34,211,238,' + (0.18 * gp) + ')';
+      if (el >= T_GLOW && !glowSet) {
+        glowSet = true;
+        anime.style.textShadow = '0 0 35px rgba(34,211,238,0.55),0 0 70px rgba(34,211,238,0.18)';
       }
 
       if (p < 1) {
@@ -329,6 +345,7 @@
       if (ov && ov.parentNode) ov.parentNode.removeChild(ov);
       var s = document.getElementById('va-intro-styles');
       if (s && s.parentNode) s.parentNode.removeChild(s);
+      document.documentElement.classList.remove('va-intro-on');
       document.documentElement.style.overflow = '';
       document.body.style.overflow = '';
       // Révéler le body une fois l'overlay totalement supprimé
@@ -339,49 +356,40 @@
   /* ── Play ── */
   function play() {
     return new Promise(function(resolve) {
+      /* Préférence « réduire les animations » : pas d'intro, le site s'affiche tout de suite */
+      try { if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) { _markPlayed(); resolve(); return; } } catch (e) {}
       _injectStyles();
+      document.documentElement.classList.add('va-intro-on');
       var ov = _buildOverlay();
       document.documentElement.appendChild(ov);
       document.documentElement.style.overflow = 'hidden';
       document.body.style.overflow = 'hidden';
 
-      var cancelFn = null;
+      var cancelFn = null, finished = false, failsafe = null;
 
-      function done() {
-        _markPlayed();
-        _teardown(ov);
-        resolve();
-      }
-
-      ov.addEventListener('click', function() {
-        if (cancelFn) cancelFn();
-        _teardown(ov);
-        _markPlayed();
-        resolve();
-      });
-
-      function onKey(e) {
-        if (e.key === 'Escape') {
-          document.removeEventListener('keydown', onKey);
-          if (cancelFn) cancelFn();
-          _teardown(ov);
-          _markPlayed();
-          resolve();
-        }
-      }
-      document.addEventListener('keydown', onKey);
-
-      var failsafe = setTimeout(function() {
-        document.removeEventListener('keydown', onKey);
-        if (cancelFn) cancelFn();
-        done();
-      }, CONFIG.duration + 1500);
-
-      cancelFn = _run(ov, function() {
+      /* Sortie UNIQUE (fin normale, clic, Échap, délai de sécurité) : idempotente, nettoie minuteries et écouteurs */
+      function finish() {
+        if (finished) return;
+        finished = true;
         clearTimeout(failsafe);
         document.removeEventListener('keydown', onKey);
-        done();
-      });
+        ov.removeEventListener('click', finish);
+        try { if (cancelFn) cancelFn(); } catch (e) {}
+        _markPlayed();
+        _teardown(ov);
+        resolve();
+      }
+      function onKey(e) { if (e.key === 'Escape') finish(); }
+
+      ov.addEventListener('click', finish);
+      document.addEventListener('keydown', onKey);
+      failsafe = setTimeout(finish, CONFIG.duration + 1500);
+
+      try {
+        cancelFn = _run(ov, finish);
+      } catch (e) {            // canvas indisponible, etc. : le site doit rester affiché
+        finish();
+      }
     });
   }
 
@@ -401,7 +409,7 @@
   }
 
   if (_shouldPlay()) {
-    play().then(_revealBody);
+    play().then(_revealBody, _revealBody);
   } else {
     _revealBody();
   }

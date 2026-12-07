@@ -7265,7 +7265,7 @@ button.npg-cta-annual      { background: linear-gradient(135deg, #f59e0b, var(--
   .news-tab-premium, #newsTabPerso, .subpage-premium-note, #favControls, #va-premium-badge, #footerContactModal) { display: none !important; }
 /* Duels reportés : lien de menu masqué (le code et la page restent) */
 .va-no-duel a[href="duel.html"], .va-no-duel li:has(> a[href="duel.html"]) { display: none !important; }
-.va-no-donations .support-card, .va-no-donations .support-btn-note { display: none !important; }
+.va-no-donations .support-btn-note:not([data-i18n="don.note"]) { display: none !important; }
 .va-beta-info { max-width: 560px; margin: 20px auto; padding: 20px; text-align: center; border: 1px solid var(--b2); border-radius: 16px; background: var(--ink3); color: var(--text); line-height: 1.6; }
 .va-beta-info a { color: #67e8f9; font-weight: 700; overflow-wrap: anywhere; display: inline-block; padding: 8px 0; }
 html:not(.va-no-donations) .va-donations-off { display: none; }
@@ -7308,3 +7308,7 @@ html:not(.va-no-donations) .va-donations-off { display: none; }
 #moreSections:focus { outline: none; }
 #moreSections > .content-section:last-of-type { padding-bottom: 16px !important; }
 .va-retry { margin-left: 10px; padding: 6px 14px; border-radius: 18px; border: 1px solid var(--b3); background: var(--b1); color: var(--text); font: inherit; cursor: pointer; }
+
+/* Loupe commune (M24-A2) : page Contact, barre étroite avec Retour + logo → icône seule */
+.c-navbar-spacer .search-toggle { width: 36px; padding: 0; border-radius: 50%; }
+.c-navbar-spacer .search-toggle .search-toggle-label { display: none !important; }
