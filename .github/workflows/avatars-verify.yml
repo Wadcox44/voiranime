@@ -1,0 +1,24 @@
+# Contrôle ponctuel du catalogue d'avatars (lecture seule). À supprimer après lecture du résultat.
+name: avatars-verify
+on:
+  push:
+    branches: [tmp-avatars-verify]
+    paths: ['outils/avatars-resolve.mjs', '.github/workflows/avatars-verify.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: node outils/avatars-resolve.mjs > resultat.txt && cat resultat.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: avatars-resultat
+          path: resultat.txt
