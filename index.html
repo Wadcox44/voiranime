@@ -102,6 +102,8 @@
   </style>
   <!-- Cache le body immédiatement pour éviter le flash avant l'intro animation -->
   <style>body{visibility:hidden}</style>
+  <!-- L'intro démarre dès le <head> : elle ne dépend plus de la fin du chargement de la page -->
+  <script src="introAnimation.js"></script>
 
   <!-- Pi Network SDK + auth en premier — doit être prêt avant les managers -->
   <script src="https://sdk.minepi.com/pi-sdk.js"></script>
@@ -515,7 +517,6 @@
 <!-- ════════════════════════════════
      SCRIPTS
 ════════════════════════════════ -->
-<script src="introAnimation.js"></script>
 <script type="module" src="main.js"></script>
 
 <script>
