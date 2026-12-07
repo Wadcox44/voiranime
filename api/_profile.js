@@ -1,8 +1,9 @@
 // api/_profile.js — profil du compte Pi : avatar choisi (liste fermée, aucune image ni donnée libre). Préfixe "_" : pas une fonction Vercel.
 // uid fourni par le serveur uniquement. Ne modifie que users/{uid}.avatarId ; jamais abonnement, plan, droits ni firstSeenAt.
 
-// Personnages proposés dans profile.html (identifiants Jikan). Toute autre valeur est refusée.
-export const AVATAR_IDS = Object.freeze([17, 40, 246, 36828, 5, 62, 3, 80, 71, 30, 64495, 146156, 158219, 163921, 11, 1, 350229, 430707, 282295, 96947]);
+// Personnages proposés : catalogue par série (data/avatars.json → api/_avatar-data.js) + anciens choix déjà enregistrés. Toute autre valeur est refusée.
+import { AVATAR_IDS } from './_avatar-data.js';
+export { AVATAR_IDS };
 
 export const cleanAvatarId = (v) => (Number.isInteger(v) && AVATAR_IDS.includes(v) ? v : null);
 

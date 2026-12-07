@@ -456,5 +456,13 @@
   "title.visited": ["VoirAnime — Animes visités", "VoirAnime — Visited anime", "VoirAnime — Animes visitados", "VoirAnime — Besuchte Animes"],
   "meta.visited": ["Les animés que tu as visités.", "The anime you have visited.", "Los anime que has visitado.", "Die Animes, die du besucht hast."],
   "title.watching": ["VoirAnime — Progression", "VoirAnime — Progress", "VoirAnime — Progreso", "VoirAnime — Fortschritt"],
-  "meta.watching": ["Ta progression : animés en cours, terminés et à voir.", "Your progress: anime in progress, completed and planned.", "Tu progreso: anime en curso, terminados y pendientes.", "Dein Fortschritt: laufende, beendete und geplante Animes."]
+  "meta.watching": ["Ta progression : animés en cours, terminés et à voir.", "Your progress: anime in progress, completed and planned.", "Tu progreso: anime en curso, terminados y pendientes.", "Dein Fortschritt: laufende, beendete und geplante Animes."],
+  "av.title": ["✎ Changer l'avatar", "✎ Change avatar", "✎ Cambiar avatar", "✎ Avatar ändern"],
+  "av.search": ["Rechercher un personnage ou une série", "Search a character or series", "Buscar personaje o serie", "Figur oder Serie suchen"],
+  "av.default": ["Avatar par défaut", "Default avatar", "Avatar por defecto", "Standard-Avatar"],
+  "av.missing": ["Image indisponible : touche pour réessayer", "Image unavailable: tap to retry", "Imagen no disponible: toca para reintentar", "Bild nicht verfügbar: tippen zum Wiederholen"],
+  "av.none": ["Aucun personnage trouvé.", "No character found.", "Ningún personaje encontrado.", "Keine Figur gefunden."],
+  "av.saved": ["Avatar mis à jour !", "Avatar updated!", "¡Avatar actualizado!", "Avatar aktualisiert!"],
+  "av.fail": ["Avatar non enregistré, réessaie", "Avatar not saved, try again", "Avatar no guardado, inténtalo de nuevo", "Avatar nicht gespeichert, bitte erneut versuchen"],
+  "av.photo_removed": ["Les photos personnelles ne sont plus proposées : choisis un personnage.", "Personal photos are no longer offered: pick a character.", "Las fotos personales ya no están disponibles: elige un personaje.", "Eigene Fotos werden nicht mehr angeboten: wähle eine Figur."]
 }

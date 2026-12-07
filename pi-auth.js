@@ -74,13 +74,23 @@
   /* ── Avatar du compte (B1) ──
      Le compte connecté a son propre avatar (identifiant d'une liste fermée, enregistré côté serveur). L'avatar de l'invité est mis de côté
      le temps de la session Pi et rendu à la déconnexion. Rien de l'avatar d'un autre compte ne reste affiché hors connexion. */
-  const AVATAR_IDS = [17,40,246,36828,5,62,3,80,71,30,64495,146156,158219,163921,11,1,350229,430707,282295,96947];
+  // Liste fermée de référence : le serveur (api/_avatar-data.js). Le navigateur ne rejette que ce qui est manifestement invalide ; le choix passe par le catalogue de profile.html (js/avatar-data.js).
+  const validId = (id) => Number.isInteger(id) && id > 0 && id < 10000000;
   const AV_KEY = 'VoirAnime_avatar', AV_GUEST = 'VoirAnime_avatarGuest', AV_CACHE = 'VA_avatarCache';
   const ls = {
     get(k) { try { return localStorage.getItem(k); } catch { return null; } },
     set(k, v) { try { localStorage.setItem(k, v); return true; } catch { return false; } },
     del(k) { try { localStorage.removeItem(k); } catch {} },
   };
+  // Photos personnalisées retirées (décision propriétaire) : jamais affichées ; la donnée est mise de côté, sans suppression silencieuse
+  const isCustom = (raw) => { try { const o = JSON.parse(raw || 'null'); return !!o && o.id === 'custom'; } catch { return false; } };
+  function setAsideCustom() {
+    const cur = ls.get(AV_KEY);
+    if (cur && isCustom(cur)) { if (ls.get('VoirAnime_avatarPhotoOld') === null) ls.set('VoirAnime_avatarPhotoOld', cur); ls.del(AV_KEY); ls.set('va_avatar_notice', '1'); }
+    const g = ls.get(AV_GUEST);
+    if (g && isCustom(g)) { if (ls.get('VoirAnime_avatarPhotoOld') === null) ls.set('VoirAnime_avatarPhotoOld', g); ls.set(AV_GUEST, ''); ls.set('va_avatar_notice', '1'); }
+  }
+  setAsideCustom();
   function paintAvatar() {
     let saved = null; try { saved = JSON.parse(ls.get(AV_KEY) || 'null'); } catch {}
     const img = saved && typeof saved.img === 'string' ? saved.img : '';
@@ -89,7 +99,7 @@
   }
   function useAccountAvatar(id) {
     if (ls.get(AV_GUEST) === null) ls.set(AV_GUEST, ls.get(AV_KEY) ?? '');          // '' = l'invité n'avait pas d'avatar
-    const valid = Number.isInteger(id) && AVATAR_IDS.includes(id) ? id : null;
+    const valid = validId(id) ? id : null;
     const gen0 = generation;
     if (valid === null) { ls.del(AV_KEY); paintAvatar(); return; }
     let cache = {}; try { cache = JSON.parse(ls.get(AV_CACHE) || '{}') || {}; } catch {}
@@ -155,7 +165,7 @@
       token = auth.accessToken;
       pref.set(true);
       const since = Number.isFinite(data.firstSeenAt) && data.firstSeenAt > 0 && data.firstSeenAt <= Date.now() + 86400000 ? data.firstSeenAt : null;   // jamais de date inventée
-      const avatarId = Number.isInteger(data.avatarId) && AVATAR_IDS.includes(data.avatarId) ? data.avatarId : null;
+      const avatarId = validId(data.avatarId) ? data.avatarId : null;
       setState('signed_in', Object.freeze({ username: data.username, firstSeenAt: since, avatarId }));
       return user;
     })().catch(() => {
@@ -183,10 +193,10 @@
     connect,
     logout() { offered.set(); pref.set(false); disconnect(); },   // déconnexion volontaire : plus jamais de proposition automatique
     isInPiBrowser: () => isPiBrowser,
-    avatarIds: Object.freeze(AVATAR_IDS.slice()),
+    avatarIds: Object.freeze((window.VA_AVATARS?.ids || []).slice()),
     // Enregistre l'avatar du compte connecté (liste fermée) ; résout true seulement si le serveur a confirmé
     async setAvatar(id) {
-      if (state !== 'signed_in' || pending || !(id === null || (Number.isInteger(id) && AVATAR_IDS.includes(id)))) return false;
+      if (state !== 'signed_in' || pending || !(id === null || (validId(id) && (!window.VA_AVATARS || window.VA_AVATARS.ids.includes(id))))) return false;
       const gen = generation;          // session au moment du clic : une réponse tardive ne touche jamais une autre session
       try {
         const res = await this.authFetch('/api/account', { method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'setAvatar', id }) });
@@ -223,7 +233,12 @@
     if (avatar) avatar.classList.toggle('va-pi-on', state === 'signed_in');
 
     const box = document.getElementById('vaAccount');
+    const library = window.VALib?.mode;
+    const verifying = state === 'checking' || state === 'connecting';
+    // Bibliothèque du compte pas encore reçue : masquer les compteurs plutôt qu'afficher des zéros
+    document.documentElement.classList.toggle('va-lib-pending', library === 'pending' && (verifying || state === 'signed_in'));
     if (!box) return;
+    // Contrôle discret (aucun texte explicatif) : état réel + une seule action
     box.textContent = '';
     const label = document.createElement('span');
     label.setAttribute('role', 'status');
@@ -236,22 +251,9 @@
       box.appendChild(b);
     };
     box.appendChild(label);
-    const note = document.createElement('small');
-    note.className = 'va-account-note';
-    const library = window.VALib?.mode;
-    const verifying = state === 'checking' || state === 'connecting';
-    // Bibliothèque du compte pas encore reçue : masquer les compteurs plutôt qu'afficher des zéros
-    document.documentElement.classList.toggle('va-lib-pending', library === 'pending' && (verifying || state === 'signed_in'));
-    note.textContent = state === 'signed_in' && library === 'account'
-      ? text('lib.synced', 'Favoris, listes, notes et historique synchronisés avec ce compte.')
-      : state === 'signed_in' && library
-        ? text(library === 'pending' ? 'lib.loading' : 'lib.unavailable', 'Bibliothèque du compte indisponible.')
-        : verifying
-          ? text('auth.verifying_note', 'Vérification en cours : tes données s’afficheront ensuite.')
-          : text('auth.deviceData', 'Statistiques, favoris, listes et notes : suivi sur cet appareil, non synchronisé avec un compte.');
-
     if (state === 'signed_in') {
-      label.textContent = text('auth.connected', 'Connecté avec Pi') + ' · @' + user.username;
+      label.textContent = '@' + user.username + (library && library !== 'account'
+        ? ' · ' + text(library === 'pending' ? 'lib.loading' : 'lib.unavailable', 'Bibliothèque du compte indisponible.') : '');
       button(text('auth.logout', 'Se déconnecter'), async (e) => {
         const b = e.currentTarget;
         b.disabled = true;
@@ -264,21 +266,15 @@
       button(text('auth.cancel', 'Annuler'), () => window.piAuth.logout());
     } else if (state === 'checking') {
       label.textContent = text('auth.checking', 'Vérification de la connexion Pi…');
-    } else if (state === 'outside_sandbox') {
-      label.textContent = text('auth.sandbox', 'Test Sandbox : ouvre l’adresse Sandbox fournie par le portail Pi.');
-    } else if (state === 'outside_pi') {
-      label.textContent = text('auth.outside', 'Compte gratuit : ouvre VoirAnime dans Pi Browser pour te connecter.');
-    } else if (state === 'disabled') {
-      label.textContent = text('auth.disabled', 'Connexion Pi désactivée dans cet environnement.');
-    } else {
-      label.textContent = state === 'error'
-        ? text('auth.error', 'Connexion impossible pour le moment.')
-        : text('auth.signedOut', 'Compte gratuit, sans abonnement.');
+    } else if (state === 'error') {
+      label.textContent = text('auth.error', 'Connexion impossible pour le moment.');
       button(text('auth.login', 'Se connecter avec Pi'), () => connect());
-      // Reprise impossible : permettre de revenir au mode invité
-      if (state === 'error' && pref.get()) button(text('auth.logout', 'Se déconnecter'), () => window.piAuth.logout());
+      if (pref.get()) button(text('auth.logout', 'Se déconnecter'), () => window.piAuth.logout());
+    } else if (state === 'signed_out') {
+      button(text('auth.login', 'Se connecter avec Pi'), () => connect());
     }
-    box.appendChild(note);
+    // outside_pi / outside_sandbox / disabled : rien à afficher
+    box.hidden = !box.childNodes.length;
   }
 
   function resume() {

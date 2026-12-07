@@ -121,7 +121,7 @@
   // Bouton Retour commun à toutes les pages hors accueil (fiche : voir addBackButton, qui rétablit recherche et position).
   // Historique interne disponible : retour arrière du navigateur (recherche, filtres et défilement conservés). Sinon : accueil.
   const HOME = /^\/(index(\.html)?)?$/;
-  const NO_BACK = /^\/(va-ctrl-9x|contact-modal)(\.html)?$/;
+  const NO_BACK = /^\/(va-ctrl-9x|contact-modal|profile)(\.html)?$/;
   function addPageBack() {
     if (document.getElementById('vaBackBtn')) return;
     const btn = document.createElement('button');

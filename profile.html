@@ -383,6 +383,29 @@
       .stat-cell { padding: 8px 4px; }
     }
 
+
+    /* ── Stats compactes : tout visible sans scroll (PC : 3 groupes côte à côte ; mobile : empilés et resserrés) ── */
+    @media (min-width: 900px) {
+      .stats-groups { flex-direction: row; align-items: stretch; }
+      .stat-group { flex: 1 1 0; min-width: 0; }
+      .profile-tabs-wrap { margin-bottom: 10px; }
+      .profile-panel { padding-bottom: 16px; }
+    }
+    @media (max-width: 899px) {
+      .profile-tabs-wrap { margin-bottom: 8px; }
+      .stats-groups { gap: 6px; }
+      .stat-group { padding: 8px 10px; border-radius: 12px; }
+      .stat-group-header { margin-bottom: 6px; }
+      .stat-group-phrase { display: none; }
+      .stat-cell { padding: 6px 4px; }
+      .stat-cell-num { margin-bottom: 2px; }
+    }
+    @media (max-width: 899px) and (max-height: 700px) {
+      .profile-hero-compact { padding-top: calc(var(--nav-h,56px) + 6px); padding-bottom: 6px; }
+      .stat-group { padding: 6px 8px; }
+      .stat-group-header { margin-bottom: 4px; }
+    }
+
     /* ── Prochaines sorties Premium ── */
     .upcoming-grid { display: block; }
     .upcoming-card {
@@ -974,6 +997,7 @@
       if (window.VA_ENV.initPi()) window._piReady = true;
     } catch(e) { console.warn('[pi-sdk] init failed:', e); }
   </script>
+  <script src="js/avatar-data.js"></script>
   <script src="pi-auth.js" defer></script>
   <script src="js/i18n-dict.js"></script>
   <script src="js/i18n.js"></script>
@@ -1035,6 +1059,7 @@
       <h1 class="profile-name" data-i18n="profile.title">Mon Profil</h1>
       <p class="profile-since" id="profileSince" style="margin:0">Membre depuis aujourd'hui</p>
     </div>
+    <div class="va-account" id="vaAccount" hidden></div>
     <button id="footerContactBtn" title="Nous contacter"
       onclick="window.location.href='contact.html'"
       style="display:inline-flex;align-items:center;gap:6px;margin-left:auto;flex-shrink:0;
@@ -1049,8 +1074,6 @@
   </div>
 </div>
 
-<!-- Compte Pi gratuit (rempli par pi-auth.js) -->
-<div class="va-account" id="vaAccount"></div>
 
 <!-- BARRE D'ONGLETS STICKY -->
 <div class="profile-tabs-wrap">
@@ -1328,35 +1351,18 @@
 
 </div>
 
-<!-- MODAL AVATAR AVEC ONGLETS + UPLOAD -->
+<!-- MODAL AVATAR : collections de personnages par série (aucune photo personnelle) -->
 <div class="avatar-modal" id="avatarModal" style="display:none">
-  <div class="avatar-modal-box">
+  <div class="avatar-modal-box" role="dialog" aria-modal="true" aria-labelledby="avmTitle">
     <div class="avatar-modal-header">
-      <span class="avatar-modal-title">✎ Changer l'avatar</span>
-      <button class="avatar-modal-close" id="avatarModalClose">✕</button>
+      <span class="avatar-modal-title" id="avmTitle" data-i18n="av.title">✎ Changer l'avatar</span>
+      <button class="avatar-modal-close" id="avatarModalClose" aria-label="Close">✕</button>
     </div>
-    <div class="avm-tabs">
-      <button class="avm-tab active" id="avmTabChars" onclick="avmSwitch('chars')">🎭 Personnages</button>
-      <button class="avm-tab"        id="avmTabPhoto" onclick="avmSwitch('photo')">📷 Ma photo</button>
-    </div>
-    <div id="avmPanelChars">
-      <div class="avatar-modal-grid" id="avatarGrid"></div>
-    </div>
-    <div id="avmPanelPhoto" style="display:none">
-      <div class="avm-upload-zone" id="avmUploadZone">
-        <div class="avm-upload-icon">📷</div>
-        <div class="avm-upload-label">Appuie pour choisir une photo</div>
-        <div class="avm-upload-sub">JPG · PNG · WEBP · max 5 Mo</div>
-      </div>
-      <input type="file" id="avmFileInput" accept="image/*" style="display:none"/>
-      <div id="avmPreviewWrap" style="display:none;text-align:center">
-        <img id="avmPreviewImg" src="" alt="Aperçu" class="avm-preview-img"/>
-        <div class="avm-preview-actions">
-          <button class="avm-btn-secondary" onclick="avmCancelPhoto()">Choisir autre</button>
-          <button class="avm-btn-primary"   onclick="avmConfirmPhoto()">✓ Utiliser cette photo</button>
-        </div>
-      </div>
-    </div>
+    <input type="search" id="avmSearch" class="avm-search" autocomplete="off" maxlength="40" placeholder="Rechercher un personnage ou une série"/>
+    <div class="avm-series" id="avmSeries" role="tablist"></div>
+    <div class="avm-series-title" id="avmSeriesTitle"></div>
+    <div class="avatar-modal-grid" id="avatarGrid"></div>
+    <div class="avm-foot"><button type="button" class="avm-btn-secondary" id="avmDefault" data-i18n="av.default">Avatar par défaut</button></div>
   </div>
 </div>
 
@@ -1552,44 +1558,36 @@
   document.addEventListener('va:auth', renderSince);
 
   /* ── Avatar ── */
-  // Personnages anime via Jikan — chargés dynamiquement à l'ouverture du modal
-  // IDs Jikan des personnages populaires
-  var AVATAR_CHAR_IDS = [17,40,246,36828,5,62,3,80,71,30,64495,146156,158219,163921,11,1,350229,430707,282295,96947];
-  var AVATAR_CHAR_NAMES = {
-    17:'Naruto', 40:'Luffy', 246:'Goku', 36828:'Levi', 5:'Ichigo',
-    62:'Zoro', 3:'Killua', 80:'Light', 71:'L', 30:'Gon',
-    64495:'Deku', 146156:'Tanjiro', 158219:'Itadori', 163921:'Gojo', 11:'Edward',
-    1:'Spike', 350229:'Rem', 430707:'Tanjiro K.', 282295:'Asuna', 96947:'Gon F.'
-  };
-  // Cache localStorage des images déjà chargées
+  // Collections par série : catalogue fermé js/avatar-data.js (même source que le serveur : data/avatars.json)
+  var VAV = window.VA_AVATARS || { series: [], ids: [] };
+  function tx(k, f) { return window.VA_TXT ? window.VA_TXT(k, f) : f; }
+  // Cache localStorage des images déjà résolues (identifiant -> URL https)
   var _avatarCache = null;
   function getAvatarCache() {
     if (_avatarCache) return _avatarCache;
-    try { _avatarCache = JSON.parse(localStorage.getItem('VA_avatarCache') || '{}'); }
-    catch { _avatarCache = {}; }
+    try { _avatarCache = JSON.parse(localStorage.getItem('VA_avatarCache') || '{}') || {}; }
+    catch (e) { _avatarCache = {}; }
     return _avatarCache;
   }
   function saveAvatarCache(cache) {
     _avatarCache = cache;
-    try { localStorage.setItem('VA_avatarCache', JSON.stringify(cache)); } catch {}
+    try { localStorage.setItem('VA_avatarCache', JSON.stringify(cache)); } catch (e) {}
   }
 
-    const AVATAR_KEY = 'VoirAnime_avatar';
-
+  const AVATAR_KEY = 'VoirAnime_avatar';
   function getSavedAvatar() {
-    try { return JSON.parse(localStorage.getItem(AVATAR_KEY)); } catch { return null; }
+    try { var o = JSON.parse(localStorage.getItem(AVATAR_KEY)); return o && o.id !== 'custom' ? o : null; } catch (e) { return null; }
   }
   function saveAvatar(avatarId, img) {
     img = img || (getAvatarCache()[avatarId] || '');
-    localStorage.setItem(AVATAR_KEY, JSON.stringify({ id: String(avatarId), img: img }));
+    try { localStorage.setItem(AVATAR_KEY, JSON.stringify({ id: String(avatarId), img: img })); } catch (e) {}
   }
 
   function initAvatar() {
     const saved = getSavedAvatar();
     const imgEl = el('profileAvatarImg');
     const fallback = el('profileAvatarFallback');
-
-    if (saved?.img && imgEl) {
+    if (saved && saved.img && imgEl) {
       imgEl.src = saved.img;
       imgEl.style.display = 'block';
       if (fallback) fallback.style.display = 'none';
@@ -1597,99 +1595,148 @@
       if (imgEl) imgEl.style.display = 'none';
       if (fallback) fallback.style.display = 'flex';
     }
-
-    // Ouvrir le modal au clic
+    // Ancienne photo personnalisée mise de côté (pi-auth.js) : expliquer une seule fois, sans rien supprimer
+    var notice = function() { try {
+      if (localStorage.getItem('va_avatar_notice') === '1') {
+        localStorage.removeItem('va_avatar_notice');
+        showToast(tx('av.photo_removed', 'Les photos personnelles ne sont plus proposées : choisis un personnage.'));
+      }
+    } catch (e) {} };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', notice); else notice();   // pi-auth.js (différé) met la photo de côté avant
     el('profileAvatarWrap')?.addEventListener('click', openAvatarModal);
   }
 
-  function openAvatarModal() {
-    var modal = el('avatarModal');
-    var grid  = el('avatarGrid');
-    if (!modal || !grid) return;
-
-    modal.style.display = 'flex';
-    var saved = getSavedAvatar();
-    var cache = getAvatarCache();
-
-    // Afficher squelettes pendant le chargement
-    grid.innerHTML = AVATAR_CHAR_IDS.map(function(id) {
-      var name = AVATAR_CHAR_NAMES[id] || ('Char #' + id);
-      var img  = cache[id] || '';
-      var selectedClass = (saved && saved.id === String(id)) ? 'avatar-option-selected' : '';
-      return '<div class="avatar-option ' + selectedClass + '" data-id="' + id + '" data-img="' + img + '">'
-        + (img
-            ? '<img src="' + img + '" alt="' + name + '" onerror="this.src=\'\'" />'
-            : '<div class="avatar-loading-placeholder"></div>')
-        + '<div class="avatar-option-name">' + name + '</div>'
-        + '</div>';
-    }).join('');
-
-    // Charger les images manquantes depuis Jikan (avec délai pour éviter rate limit)
-    var toLoad = AVATAR_CHAR_IDS.filter(function(id) { return !cache[id]; });
-    var delay  = 0;
-    toLoad.forEach(function(charId) {
-      setTimeout(function() {
-        window.VA_DATA.get('/characters/' + charId + '/pictures')
-          .then(function(data) {
-            var img = data.data && data.data[0] && data.data[0].jpg && data.data[0].jpg.image_url;
-            if (!img) return;
-            cache[charId] = img;
-            saveAvatarCache(cache);
-            // Mettre à jour la case dans la grille
-            var opt = grid.querySelector('[data-id="' + charId + '"]');
-            if (opt) {
-              opt.dataset.img = img;
-              var placeholder = opt.querySelector('.avatar-loading-placeholder');
-              if (placeholder) {
-                var imgEl = document.createElement('img');
-                imgEl.src = img;
-                imgEl.alt = AVATAR_CHAR_NAMES[charId] || '';
-                imgEl.onerror = function() { this.src = ''; };
-                opt.replaceChild(imgEl, placeholder);
-              }
-            }
-          })
-          .catch(function() {}); // ignorer les erreurs individuelles
-      }, delay);
-      delay += 300; // 300ms entre chaque pour respecter le rate limit Jikan
+  var avm = { series: null, query: '', gen: 0, timer: null, queue: [] };
+  function seriesOf(id) {
+    for (var i = 0; i < VAV.series.length; i++) for (var j = 0; j < VAV.series[i].chars.length; j++) if (VAV.series[i].chars[j].id === id) return VAV.series[i];
+    return null;
+  }
+  function avmDisplayed() {
+    var q = avm.query.trim().toLowerCase(), out = [];
+    VAV.series.forEach(function(s) {
+      if (!q && s.key !== avm.series) return;
+      s.chars.forEach(function(c) {
+        if (!q || c.name.toLowerCase().indexOf(q) >= 0 || s.name.toLowerCase().indexOf(q) >= 0) out.push({ c: c, s: s });
+      });
     });
-
-    // Attacher les clics
-    grid.addEventListener('click', function(e) {
-      var opt = e.target.closest('.avatar-option');
-      if (!opt) return;
-      var id  = opt.dataset.id;
-      var img = opt.dataset.img;
-      if (!img) return; // image pas encore chargée
-      function apply() {
-        saveAvatar(id, img);
-        var imgEl   = el('profileAvatarImg');
-        var fallback = el('profileAvatarFallback');
-        if (imgEl)    { imgEl.src = img; imgEl.style.display = 'block'; }
-        if (fallback) fallback.style.display = 'none';
-        // Mettre à jour l'avatar dans toutes les navbars de la page
-        document.querySelectorAll('.nav-avatar-img').forEach(function(ni) {
-          ni.src = img;
-          ni.style.display = 'block';
-        });
-        document.querySelectorAll('.nav-avatar-fallback').forEach(function(nf) {
-          nf.style.display = 'none';
-        });
-        modal.style.display = 'none';
-        showToast('Avatar mis à jour !');
-      }
-      // Compte Pi connecté : l'avatar est celui du compte, enregistré par le serveur (liste fermée) ; rien n'est modifié sans sa confirmation
-      if (window.piAuth && window.piAuth.state === 'signed_in') {
-        window.piAuth.setAvatar(Number(id)).then(function(ok) { if (ok) apply(); else showToast('Avatar non enregistré, réessaie'); });
-      } else apply();
+    return out;
+  }
+  function avmRenderSeries() {
+    var box = el('avmSeries'); if (!box) return;
+    box.innerHTML = '';
+    VAV.series.forEach(function(s) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'avm-chip' + (!avm.query && s.key === avm.series ? ' active' : '');
+      b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', (!avm.query && s.key === avm.series) ? 'true' : 'false');
+      b.textContent = s.name; b.dataset.key = s.key;
+      b.addEventListener('click', function() { avm.query = ''; var i = el('avmSearch'); if (i) i.value = ''; avm.series = s.key; avmRender(); });
+      box.appendChild(b);
+    });
+    var cur = box.querySelector('.active'); if (cur && cur.scrollIntoView) { try { cur.scrollIntoView({ block: 'nearest', inline: 'center' }); } catch (e) {} }
+  }
+  function avmSetImg(opt, img, name) {
+    opt.dataset.img = img;
+    var old = opt.querySelector('.avatar-loading-placeholder, .avatar-missing');
+    var im = document.createElement('img'); im.src = img; im.alt = name; im.loading = 'lazy';
+    im.onerror = function() { opt.dataset.img = ''; var m = document.createElement('div'); m.className = 'avatar-missing'; m.textContent = '↻'; m.title = tx('av.missing', 'Image indisponible : touche pour réessayer'); if (im.parentNode) im.parentNode.replaceChild(m, im); };
+    if (old) opt.replaceChild(im, old); else opt.insertBefore(im, opt.firstChild);
+  }
+  function avmLoad(opt, gen) {
+    var id = Number(opt.dataset.id), cache = getAvatarCache();
+    return window.VA_DATA.get('/characters/' + id + '/pictures').then(function(data) {
+      var img = data && data.data && data.data[0] && data.data[0].jpg && data.data[0].jpg.image_url;
+      if (typeof img !== 'string' || !/^https:\/\//.test(img)) throw new Error('none');
+      cache[id] = img; saveAvatarCache(cache);
+      if (gen === avm.gen && opt.isConnected) avmSetImg(opt, img, opt.dataset.name);
     });
   }
-  el('avatarModalClose')?.addEventListener('click', () => {
-    if (el('avatarModal')) el('avatarModal').style.display = 'none';
+  // Chargement progressif : une image à la fois, uniquement pour ce qui est affiché (limite Jikan), annulé à chaque changement de vue
+  function avmPump(gen) {
+    if (gen !== avm.gen) return;
+    var opt = avm.queue.shift(); if (!opt) return;
+    if (!opt.isConnected || opt.dataset.img) return avmPump(gen);
+    avmLoad(opt, gen).catch(function() {
+      if (gen === avm.gen && opt.isConnected && !opt.querySelector('.avatar-missing')) { var ph = opt.querySelector('.avatar-loading-placeholder'); if (ph) { ph.className = 'avatar-missing'; ph.textContent = '↻'; ph.title = tx('av.missing', 'Image indisponible : touche pour réessayer'); } }
+    }).then(function() { avm.timer = setTimeout(function() { avmPump(gen); }, 320); });
+  }
+  function avmRender() {
+    var grid = el('avatarGrid'); if (!grid) return;
+    avm.gen++; var gen = avm.gen; clearTimeout(avm.timer); avm.queue = [];
+    avmRenderSeries();
+    var saved = getSavedAvatar(), cache = getAvatarCache();
+    var items = avmDisplayed();
+    var cur = VAV.series.filter(function(s) { return s.key === avm.series; })[0];
+    var title = el('avmSeriesTitle'); if (title) title.textContent = avm.query ? '' : (cur ? cur.name : '');
+    grid.innerHTML = '';
+    if (!items.length) { var e = document.createElement('div'); e.className = 'avm-empty'; e.textContent = tx('av.none', 'Aucun personnage trouvé.'); grid.appendChild(e); return; }
+    items.forEach(function(it) {
+      var opt = document.createElement('button'); opt.type = 'button';
+      opt.className = 'avatar-option' + (saved && saved.id === String(it.c.id) ? ' avatar-option-selected' : '');
+      opt.dataset.id = String(it.c.id); opt.dataset.name = it.c.name; opt.dataset.img = '';
+      opt.setAttribute('aria-label', it.c.name + ' — ' + it.s.name);
+      var ph = document.createElement('div'); ph.className = 'avatar-loading-placeholder'; opt.appendChild(ph);
+      var nm = document.createElement('div'); nm.className = 'avatar-option-name'; nm.textContent = it.c.name; opt.appendChild(nm);
+      if (avm.query) { var sn = document.createElement('div'); sn.className = 'avatar-option-series'; sn.textContent = it.s.name; opt.appendChild(sn); }
+      grid.appendChild(opt);
+      if (typeof cache[it.c.id] === 'string' && /^https:\/\//.test(cache[it.c.id])) avmSetImg(opt, cache[it.c.id], it.c.name);
+      else avm.queue.push(opt);
+    });
+    avmPump(gen);
+  }
+  function avmApply(id, img) {
+    var modal = el('avatarModal');
+    saveAvatar(id, img);
+    var imgEl = el('profileAvatarImg'), fallback = el('profileAvatarFallback');
+    if (imgEl) { imgEl.src = img; imgEl.style.display = 'block'; }
+    if (fallback) fallback.style.display = 'none';
+    document.querySelectorAll('.nav-avatar-img').forEach(function(ni) { ni.src = img; ni.style.display = 'block'; });
+    document.querySelectorAll('.nav-avatar-fallback').forEach(function(nf) { nf.style.display = 'none'; });
+    if (modal) modal.style.display = 'none';
+    showToast(tx('av.saved', 'Avatar mis à jour !'));
+  }
+  function avmChoose(id, img) {
+    // Compte Pi connecté : l'avatar est celui du compte, enregistré par le serveur (liste fermée) ; rien n'est modifié sans sa confirmation
+    if (window.piAuth && window.piAuth.state === 'signed_in') {
+      window.piAuth.setAvatar(Number(id)).then(function(ok) { if (ok) avmApply(id, img); else showToast(tx('av.fail', 'Avatar non enregistré, réessaie')); });
+    } else avmApply(id, img);
+  }
+  function openAvatarModal() {
+    var modal = el('avatarModal');
+    if (!modal || !VAV.series.length) return;
+    var saved = getSavedAvatar(), s0 = saved && seriesOf(Number(saved.id));
+    avm.query = ''; var inp = el('avmSearch'); if (inp) inp.value = '';
+    avm.series = (s0 || VAV.series[0]).key;
+    if (inp) inp.placeholder = tx('av.search', 'Rechercher un personnage ou une série');
+    modal.style.display = 'flex';
+    avmRender();
+  }
+  function closeAvatarModal() { avm.gen++; clearTimeout(avm.timer); if (el('avatarModal')) el('avatarModal').style.display = 'none'; }
+  el('avatarGrid')?.addEventListener('click', function(e) {
+    var opt = e.target.closest('.avatar-option'); if (!opt) return;
+    var id = opt.dataset.id, img = opt.dataset.img;
+    if (!img) {                       // image absente : nouvel essai, puis le choix se fait au clic suivant
+      var ph = opt.querySelector('.avatar-missing'); if (ph) { ph.className = 'avatar-loading-placeholder'; ph.textContent = ''; }
+      avmLoad(opt, avm.gen).catch(function() { var p = opt.querySelector('.avatar-loading-placeholder'); if (p) { p.className = 'avatar-missing'; p.textContent = '↻'; } });
+      return;
+    }
+    avmChoose(id, img);
   });
-  el('avatarModal')?.addEventListener('click', (e) => {
-    if (e.target === el('avatarModal')) el('avatarModal').style.display = 'none';
+  el('avmSearch')?.addEventListener('input', function(e) { avm.query = e.target.value.slice(0, 40); avmRender(); });
+  el('avmDefault')?.addEventListener('click', function() {
+    function done() {
+      try { localStorage.removeItem(AVATAR_KEY); } catch (e) {}
+      var imgEl = el('profileAvatarImg'), fallback = el('profileAvatarFallback');
+      if (imgEl) imgEl.style.display = 'none'; if (fallback) fallback.style.display = 'flex';
+      document.querySelectorAll('.nav-avatar-img').forEach(function(ni) { ni.style.display = 'none'; });
+      document.querySelectorAll('.nav-avatar-fallback').forEach(function(nf) { nf.style.display = ''; });
+      closeAvatarModal(); showToast(tx('av.saved', 'Avatar mis à jour !'));
+    }
+    if (window.piAuth && window.piAuth.state === 'signed_in') window.piAuth.setAvatar(null).then(function(ok) { if (ok) done(); else showToast(tx('av.fail', 'Avatar non enregistré, réessaie')); });
+    else done();
   });
+  el('avatarModalClose')?.addEventListener('click', closeAvatarModal);
+  el('avatarModal')?.addEventListener('click', (e) => { if (e.target === el('avatarModal')) closeAvatarModal(); });
+  document.addEventListener('keydown', function(e) { if (e.key === 'Escape' && el('avatarModal') && el('avatarModal').style.display !== 'none') closeAvatarModal(); });
 
   /* ════ SECTION PREMIUM — REFONTE COMPLÈTE ════
      Prix : Mensuel 2,49 Pi | Annuel 24,99 Pi
@@ -2647,74 +2694,6 @@
     if (panel) panel.classList.add('active');
   }
 
-  /* ════ MODAL AVATAR : onglets + upload ════ */
-  function avmSwitch(tab) {
-    var pc = document.getElementById('avmPanelChars');
-    var pp = document.getElementById('avmPanelPhoto');
-    var tc = document.getElementById('avmTabChars');
-    var tp = document.getElementById('avmTabPhoto');
-    if (tab === 'chars') {
-      if (pc) pc.style.display = '';    if (pp) pp.style.display = 'none';
-      if (tc) tc.classList.add('active');    if (tp) tp.classList.remove('active');
-    } else {
-      if (pc) pc.style.display = 'none'; if (pp) pp.style.display = '';
-      if (tc) tc.classList.remove('active'); if (tp) tp.classList.add('active');
-    }
-  }
-
-  // Clic sur zone upload → input file
-  document.addEventListener('click', function(e) {
-    if (e.target.closest('#avmUploadZone')) {
-      var inp = document.getElementById('avmFileInput');
-      if (inp) inp.click();
-    }
-  });
-
-  // Lecture fichier sélectionné
-  document.addEventListener('change', function(e) {
-    if (e.target.id !== 'avmFileInput') return;
-    var file = e.target.files && e.target.files[0];
-    if (!file) return;
-    if (file.size > 5 * 1024 * 1024) { showToast('Photo trop lourde (max 5 Mo)'); return; }
-    var reader = new FileReader();
-    reader.onload = function(ev) {
-      var prevImg  = document.getElementById('avmPreviewImg');
-      var prevWrap = document.getElementById('avmPreviewWrap');
-      var upZone   = document.getElementById('avmUploadZone');
-      if (prevImg)  prevImg.src = ev.target.result;
-      if (prevWrap) prevWrap.style.display = 'block';
-      if (upZone)   upZone.style.display = 'none';
-    };
-    reader.readAsDataURL(file);
-  });
-
-  function avmCancelPhoto() {
-    var prevWrap = document.getElementById('avmPreviewWrap');
-    var upZone   = document.getElementById('avmUploadZone');
-    var inp      = document.getElementById('avmFileInput');
-    if (prevWrap) prevWrap.style.display = 'none';
-    if (upZone)   upZone.style.display = '';
-    if (inp)      inp.value = '';
-  }
-
-  function avmConfirmPhoto() {
-    var prevImg = document.getElementById('avmPreviewImg');
-    if (!prevImg || !prevImg.src || prevImg.src === window.location.href) return;
-    if (window.piAuth && window.piAuth.state === 'signed_in') { showToast('Photo personnalisée : disponible en mode invité'); avmCancelPhoto(); return; }   // aucune image n'est envoyée au serveur
-    var dataUrl = prevImg.src;
-    localStorage.setItem('VoirAnime_avatar', JSON.stringify({ id: 'custom', img: dataUrl }));
-    var pImg  = document.getElementById('profileAvatarImg');
-    var pFall = document.getElementById('profileAvatarFallback');
-    if (pImg)  { pImg.src = dataUrl; pImg.style.display = 'block'; }
-    if (pFall) pFall.style.display = 'none';
-    document.querySelectorAll('.nav-avatar-img').forEach(function(ni) { ni.src = dataUrl; ni.style.display = 'block'; });
-    document.querySelectorAll('.nav-avatar-fallback').forEach(function(nf) { nf.style.display = 'none'; });
-    var modal = document.getElementById('avatarModal');
-    if (modal) modal.style.display = 'none';
-    showToast('Photo de profil mise à jour !');
-    avmCancelPhoto();
-  }
-
   /* ════ ADAPTATION renderPremiumStats → panel Perso ════ */
   // Wrapper : après renderPremiumStats on redirige vers les panels perso
   var _origRenderPremiumStats = null;
@@ -2779,9 +2758,6 @@
 
   /* Exposer dans le scope global (requis pour onclick inline) */
   window.switchTab         = switchTab;
-  window.avmSwitch         = avmSwitch;
-  window.avmCancelPhoto    = avmCancelPhoto;
-  window.avmConfirmPhoto   = avmConfirmPhoto;
   window.setUpcomingFilter = setUpcomingFilter;
   window.openHistoryPanel  = openHistoryPanel;
   window.closeHistoryPanel = closeHistoryPanel;

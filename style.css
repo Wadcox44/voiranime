@@ -6294,6 +6294,20 @@ a.stat-compact.stat-compact-link:hover::after {
   white-space: nowrap;
 }
 
+/* Modal avatar : recherche, séries, grille */
+.avm-search { width: 100%; box-sizing: border-box; padding: 9px 12px; margin-bottom: 10px; border-radius: 10px; border: 1px solid var(--b2); background: var(--ink3); color: var(--text); font: inherit; font-size: 0.85rem; }
+.avm-series { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 8px; scrollbar-width: thin; }
+.avm-chip { flex: 0 0 auto; padding: 6px 12px; border-radius: 16px; border: 1px solid var(--b2); background: transparent; color: var(--text2); font: inherit; font-size: 0.74rem; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.avm-chip.active { background: var(--pink); border-color: var(--pink); color: #fff; }
+.avm-series-title { font-size: 0.8rem; font-weight: 800; margin: 2px 2px 8px; min-height: 1em; }
+.avatar-option { background: none; color: inherit; font: inherit; }
+.avatar-option-series { font-size: 0.56rem; color: var(--muted); line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.avatar-loading-placeholder, .avatar-missing { width: 60px; height: 60px; border-radius: 50%; margin: 0 auto 6px; background: var(--ink3); border: 1px solid var(--b1); display: flex; align-items: center; justify-content: center; color: var(--muted); }
+.avatar-option img { display: block; margin-left: auto; margin-right: auto; }
+.avm-empty { grid-column: 1 / -1; text-align: center; color: var(--muted); font-size: 0.8rem; padding: 18px 0; }
+.avm-foot { margin-top: 14px; text-align: center; }
+@media (max-width: 420px) { .avatar-modal-grid { grid-template-columns: repeat(3, 1fr); } .avatar-modal-box { padding: 16px; } }
+
 /* Stats Premium — barre de progression globale */
 .pstat-card-wide { grid-column: span 1; }
 .pstat-progress-bar {
@@ -7235,9 +7249,11 @@ button.npg-cta-annual      { background: linear-gradient(135deg, #f59e0b, var(--
 }
 
 /* ── Compte Pi ── */
-.va-account { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 0 16px 12px; padding: 10px 14px; border: 1px solid rgba(167,139,250,0.25); border-radius: 12px; font-size: 0.82rem; overflow-wrap: anywhere; }
-.va-account-note { flex-basis: 100%; opacity: 0.7; font-size: 0.74rem; }
-.va-account-btn { min-height: 40px; padding: 8px 14px; border: none; border-radius: 9px; background: linear-gradient(135deg,#7c4dff,#a78bfa); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+/* Contrôle de connexion discret (ligne d'identité du profil) */
+.va-account { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; font-size: 0.74rem; opacity: 0.85; flex-wrap: wrap; justify-content: flex-end; overflow-wrap: anywhere; }
+.va-account[hidden] { display: none; }
+.va-account + #footerContactBtn { margin-left: 8px !important; }
+.va-account-btn { min-height: 32px; padding: 5px 11px; font-size: 0.74rem; border: none; border-radius: 9px; background: linear-gradient(135deg,#7c4dff,#a78bfa); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
 .nav-avatar-btn.va-pi-on { outline: 2px solid #34d399; outline-offset: 1px; }
 
 /* Sélecteur de langue (liste native, drapeau visible) */
