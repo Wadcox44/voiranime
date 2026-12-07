@@ -2,33 +2,181 @@
 <html lang="fr"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/><meta name="robots" content="noindex,nofollow"/>
 <script src="js/env.js"></script>
 <title>VoirAnime — Cockpit</title>
-<style>*{box-sizing:border-box}body{margin:0;background:#0b1220;color:#e2e8f0;font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif}
-main{max-width:640px;margin:auto;padding:24px 18px 60px}h1{font-size:1.4rem;margin:.2em 0}.box{border:1px solid #334155;border-radius:14px;background:#111b2d;padding:16px 18px;margin:16px 0}.warn{border-color:#f59e0b}
-input[type=text]{width:100%;min-height:46px;padding:10px 12px;border-radius:10px;border:1px solid #475569;background:#0b1220;color:#e2e8f0;font:inherit}
-button{min-height:46px;padding:10px 18px;border:0;border-radius:10px;background:#0e7490;color:#fff;font:700 1rem inherit;cursor:pointer;margin-top:10px}button.danger{background:#be123c}button:disabled{opacity:.45;cursor:not-allowed}
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--bg:#080810;--surface:#0e0e1a;--surface2:#13131f;--border:rgba(255,255,255,.08);--border2:rgba(255,255,255,.14);--text:#e2e8f0;--muted:#64748b;--accent:#7c4dff;--accent2:#a78bfa;--green:#22c55e;--red:#ef4444;--yellow:#f59e0b;--cyan:#22d3ee}
+body{background:var(--bg);color:var(--text);font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:1080px;margin:auto;padding:18px 16px 70px}
+a{color:var(--cyan)} h1{font-size:1.35rem;margin:6px 0 2px} h2{font-size:.78rem;text-transform:uppercase;letter-spacing:.1em;color:var(--accent2);margin-bottom:10px}
+.sub{color:var(--muted);font-size:.85rem}.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:14px}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}.wide{grid-column:1/-1}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:14px 16px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px}.kpi{background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:9px 10px}
+.kpi b{display:block;font-size:1.35rem;line-height:1.1}.kpi span{font-size:.68rem;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.na{color:var(--muted);font-style:italic}.err{color:#f87171}.okc{color:#34d399}
+table{width:100%;border-collapse:collapse;font-size:.85rem}td{padding:4px 2px;border-bottom:1px solid var(--border)}td:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.badge{display:inline-block;padding:2px 9px;border-radius:12px;font-size:.7rem;font-weight:700;background:var(--surface2);border:1px solid var(--border2)}
+.badge.prod{background:#7f1d1d;border-color:#b91c1c}.badge.dev{background:#14532d;border-color:#16a34a}
+input[type=text]{width:100%;min-height:44px;padding:10px 12px;border-radius:10px;border:1px solid var(--border2);background:var(--bg);color:var(--text);font:inherit}
+select{min-height:40px;padding:6px 10px;border-radius:10px;border:1px solid var(--border2);background:var(--surface2);color:var(--text);font:inherit}
+button{min-height:42px;padding:8px 16px;border:0;border-radius:10px;background:linear-gradient(135deg,#7c4dff,#a78bfa);color:#fff;font:700 .9rem inherit;cursor:pointer}
+button.danger{background:#be123c}button.ghost{background:var(--surface2);border:1px solid var(--border2)}button:disabled{opacity:.45;cursor:not-allowed}
 label{display:flex;gap:10px;align-items:flex-start;margin:12px 0}input[type=checkbox]{width:22px;height:22px;flex:none;margin-top:2px}
-#msg{font-weight:700}.err{color:#f87171}.ok{color:#34d399}ul{padding-left:20px}a{color:#67e8f9}</style></head>
+.warn{border-color:#92400e;background:#1c1208}#msg{font-weight:700;margin-top:10px}
+svg.spark{width:100%;height:70px;display:block}details{margin-top:10px}summary{cursor:pointer;color:var(--accent2);font-weight:700}details ol,details ul{padding-left:20px;margin:8px 0}details li{margin:4px 0}code{background:var(--surface2);padding:1px 6px;border-radius:5px;font-size:.85em;overflow-wrap:anywhere}
+.uid{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0}.uid code{padding:6px 10px;font-size:.9rem}
+@media(max-width:520px){main{padding:12px 10px 60px}.kpi b{font-size:1.15rem}}
+</style></head>
 <body><main>
-<a href="index.html">← VoirAnime</a>
-<h1>Cockpit — remise à zéro d'un compte de test</h1>
-<p>Réservé aux administrateurs Pi déclarés côté serveur. Efface <b>uniquement</b> favoris, statuts, notes et historique d'un compte de la liste de test. Compte, ancienneté, avatar, dons et abonnement ne sont jamais modifiés.</p>
-<div class="box" id="auth"></div>
-<div class="box" id="step1" hidden>
-  <label for="pseudo"><b>Pseudo du compte de test</b></label>
-  <input type="text" id="pseudo" maxlength="64" autocomplete="off" autocapitalize="off" spellcheck="false"/>
-  <button id="prep" type="button">1. Aperçu</button>
+<div class="bar"><div><a href="index.html">← VoirAnime</a><h1>Cockpit VoirAnime <span class="badge" id="env"></span></h1><div class="sub">Réservé aux administrateurs Pi déclarés côté serveur · lecture seule sauf la remise à zéro d'un compte de test</div></div>
+<div id="tools" hidden><select id="range" aria-label="Période"><option value="7">7 jours</option><option value="30">30 jours</option></select> <button id="refresh" type="button">Actualiser</button></div></div>
+
+<div class="card" id="auth"></div>
+
+<div id="denied" class="card warn" hidden>
+  <h2>Accès non autorisé</h2>
+  <p>Ce compte n'est pas déclaré administrateur sur ce serveur. Pour t'autoriser : ajoute l'identifiant ci-dessous dans <code>config/cockpit</code> → champ <code>adminUids</code> (Firestore de l'environnement concerné), puis recharge cette page. Ne copie jamais cet identifiant dans un dépôt ni une conversation.</p>
+  <div class="uid"><code id="myuid"></code><button type="button" class="ghost" id="copyuid">Copier</button></div>
 </div>
-<div class="box warn" id="step2" hidden>
-  <p><b id="who"></b></p><ul id="counts"></ul>
-  <p>Fermez toutes les sessions de ce compte avant de confirmer. Le code expire dans <span id="ttl"></span> s.</p>
-  <label><input type="checkbox" id="chk"/><span>Je confirme la remise à zéro de ce compte. Action irréversible depuis cette page (une copie de sécurité est conservée côté serveur).</span></label>
-  <button id="apply" type="button" class="danger" disabled>2. Remettre à zéro</button>
+
+<div id="dash" hidden>
+  <div class="grid">
+    <div class="card wide"><h2>Comptes Pi</h2><div class="kpis" id="k-accounts"></div></div>
+    <div class="card wide"><h2>Audience (visiteurs anonymes, tous visiteurs confondus)</h2><div class="kpis" id="k-audience"></div><svg class="spark" id="spark" role="img" aria-label="Visites par jour" viewBox="0 0 300 70" preserveAspectRatio="none"></svg><div class="sub" id="audnote"></div></div>
+    <div class="card"><h2>Animés les plus consultés</h2><table id="t-views"></table></div>
+    <div class="card"><h2>Animés les plus ajoutés en favoris</h2><table id="t-favs"></table></div>
+    <div class="card"><h2>Recherches fréquentes</h2><table id="t-search"></table></div>
+    <div class="card"><h2>Provenance &amp; pages d'entrée</h2><table id="t-src"></table><table id="t-landing" style="margin-top:8px"></table></div>
+    <div class="card"><h2>Clics vers les plateformes</h2><table id="t-clicks"></table></div>
+    <div class="card"><h2>Messages de contact</h2><div class="kpis" id="k-contact"></div><table id="t-contact" style="margin-top:8px"></table><div class="sub">Seules les métadonnées sont conservées (sujet, priorité, date) ; réponds depuis ta boîte de réception.</div></div>
+    <div class="card"><h2>Dons</h2><div class="kpis" id="k-don"></div><div class="sub">Page prête, paiement inactif tant que l'interrupteur serveur reste fermé.</div></div>
+    <div class="card"><h2>État technique</h2><table id="t-tech"></table></div>
+  </div>
+
+  <div class="card warn" id="resetcard" style="margin-top:14px" hidden>
+    <h2>Remise à zéro d'un compte de test</h2>
+    <p class="sub">Efface <b>uniquement</b> favoris, statuts, notes et historique d'un compte de la liste de test. Compte, ancienneté, avatar, dons et abonnement ne sont jamais touchés. L'aperçu (étape 1) ne modifie rien.</p>
+    <div id="step1" style="margin-top:10px"><label for="pseudo"><b>Pseudo du compte de test</b></label>
+    <input type="text" id="pseudo" maxlength="64" autocomplete="off" autocapitalize="off" spellcheck="false"/>
+    <button id="prep" type="button" style="margin-top:10px">1. Aperçu (lecture seule)</button></div>
+    <div id="step2" hidden style="margin-top:12px">
+      <p><b id="who"></b></p><ul id="counts" style="padding-left:20px"></ul>
+      <p>Fermer toutes les sessions de ce compte avant de confirmer. Le code expire dans <span id="ttl"></span> s.</p>
+      <label><input type="checkbox" id="chk"/><span>Je confirme la remise à zéro de ce compte. Une copie de sécurité est conservée côté serveur ; l'action est irréversible depuis cette page.</span></label>
+      <button id="apply" type="button" class="danger" disabled>2. Remettre à zéro</button>
+    </div>
+    <p id="msg" role="status"></p>
+  </div>
 </div>
-<p id="msg" role="status"></p>
+
+<details class="card" style="margin-top:14px"><summary>Guide d'utilisation</summary>
+<h2 style="margin-top:12px">1. Obtenir ton accès</h2>
+<ol><li>Ouvre cette page dans <b>Pi Browser</b> (Sandbox en DEV, production sur le domaine réel) et connecte-toi avec Pi.</li>
+<li>Si l'accès est refusé, la page affiche <b>ton identifiant Pi</b> : copie-le.</li>
+<li>Dans la console Firebase de l'environnement concerné (<code>voiranime-dev</code> pour DEV), crée ou ouvre le document <code>config/cockpit</code> et ajoute-y le champ <code>adminUids</code> (tableau de textes) contenant cet identifiant.</li>
+<li>Recharge la page : le tableau de bord apparaît. Fais la même chose sur la base de production, séparément, seulement quand tu le décides.</li></ol>
+<h2>2. Champs de <code>config/cockpit</code></h2>
+<ul><li><code>adminUids</code> : identifiants autorisés (10 maximum).</li><li><code>audienceSince</code> (optionnel) : date de référence <code>AAAA-MM-JJ</code> ; les statistiques d'audience ignorent tout ce qui précède (rien n'est effacé).</li>
+<li><code>resetEnabled</code> : <code>true</code> (booléen) pour ouvrir la remise à zéro ; absent ou autre valeur = fermée.</li><li><code>resettableUids</code> : comptes de test autorisés pour la remise à zéro (10 maximum).</li></ul>
+<h2>3. Lire les chiffres</h2>
+<ul><li>Une donnée absente est marquée « indisponible » : elle n'est jamais inventée. « Aucune donnée collectée » signifie que la mesure n'a rien enregistré sur la période.</li>
+<li>L'audience mesure des visites anonymes agrégées (sans cookie ni identifiant) ; elle reste désactivée sur le domaine de production tant que l'information des visiteurs n'est pas validée.</li>
+<li>Les actualisations sont limitées (cache 60 s, quota par heure) pour protéger le quota gratuit.</li></ul>
+<h2>4. Remise à zéro d'un compte de test</h2>
+<ul><li>Étape 1 : aperçu en lecture seule (compteurs). Étape 2 : case de confirmation puis action, avec code à usage unique de 2 minutes.</li><li>Fermer toutes les sessions du compte avant de confirmer.</li></ul>
+<h2>5. Sécurité</h2>
+<ul><li>L'accès repose sur ton identité Pi vérifiée par le serveur et la liste <code>adminUids</code> ; l'adresse de cette page n'est pas un secret.</li><li>Aucun mot de passe partagé, aucune clé n'est saisie dans cette page.</li></ul>
+</details>
 </main>
+<script src="js/anime-data.js"></script>
 <script src="pi-auth.js"></script>
 <script>
 (function () {
+  function $(i) { return document.getElementById(i); }
+  function el(tag, text, cls) { var e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; }
+  var NA = 'Indisponible', NONE = 'Aucune donnée collectée';
+  function fmt(n) { return typeof n === 'number' ? n.toLocaleString('fr-FR') : NA; }
+  function kpi(box, label, value) { var k = el('div', '', 'kpi'); var b = el('b', value === null || value === undefined ? '—' : String(value)); if (value === null || value === undefined) b.className = 'na'; k.append(b, el('span', label)); box.appendChild(k); }
+  function table(id, rows, empty, titles) {
+    var t = $(id); t.textContent = '';
+    if (!rows || !rows.length) { var r0 = t.insertRow(); var c0 = r0.insertCell(); c0.className = 'na'; c0.textContent = empty || NONE; return; }
+    rows.forEach(function (x) { var r = t.insertRow(); var c = r.insertCell(); c.textContent = titles && titles[x.key] ? titles[x.key] : (x.label || x.key); r.insertCell().textContent = x.value !== undefined ? x.value : fmt(x.n); if (titles && /^\d+$/.test(x.key) && !titles[x.key]) c.textContent = 'Anime #' + x.key; });
+  }
+  var titles = {}, titleQueue = [], titleRun = false;
+  function resolveTitles(ids) {
+    ids.forEach(function (id) { if (!titles[id] && titleQueue.indexOf(id) < 0) titleQueue.push(id); });
+    if (titleRun || !window.VA_DATA || !titleQueue.length) return; titleRun = true;
+    (function next() {
+      var id = titleQueue.shift(); if (!id) { titleRun = false; return; }
+      window.VA_DATA.get('/anime/' + id).then(function (d) { var t = d && d.data && (d.data.title_english || d.data.title); if (t) { titles[id] = String(t).slice(0, 60); redrawTitles(); } }).catch(function () {}).then(function () { setTimeout(next, 400); });
+    })();
+  }
+  var last = null;
+  function redrawTitles() { if (!last) return; var a = last.audience; if (!a.ok) return; table('t-views', a.topViews, NONE, titles); table('t-favs', a.topFavorites, NONE, titles); }
+  function paintSpark(series) {
+    var s = $('spark'); s.textContent = ''; if (!series || !series.length) return;
+    var max = Math.max.apply(null, series.map(function (x) { return x.visits; }).concat([1])), w = 300 / series.length, ns = 'http://www.w3.org/2000/svg';
+    series.forEach(function (x, i) { var h = Math.max(1, Math.round(x.visits / max * 62)); var r = document.createElementNS(ns, 'rect'); r.setAttribute('x', i * w + 1); r.setAttribute('y', 68 - h); r.setAttribute('width', Math.max(w - 2, 1)); r.setAttribute('height', h); r.setAttribute('rx', 2); r.setAttribute('fill', '#a78bfa'); var t = document.createElementNS(ns, 'title'); t.textContent = x.day + ' : ' + x.visits + ' visite(s)'; r.appendChild(t); s.appendChild(r); });
+  }
+  function paint(d) {
+    last = d;
+    var A = d.accounts, ka = $('k-accounts'); ka.textContent = '';
+    if (A.ok) { kpi(ka, 'Comptes', A.total); kpi(ka, 'Nouveaux 24 h', A.new24h); kpi(ka, 'Nouveaux 7 j', A.new7d); kpi(ka, 'Nouveaux 30 j', A.new30d); kpi(ka, 'Actifs 24 h', A.active24h); kpi(ka, 'Actifs 7 j', A.active7d); } else ka.appendChild(el('span', NA, 'na'));
+    var U = d.audience, ku = $('k-audience'); ku.textContent = ''; $('audnote').textContent = '';
+    if (U.ok) {
+      var T = U.totals; kpi(ku, 'Visites', T.visits); kpi(ku, 'Visiteurs / jour (cumul)', T.dau); kpi(ku, 'Dont nouveaux', T.dauNew); kpi(ku, 'Dont fidèles', T.dauReturning);
+      kpi(ku, 'Durée moyenne (s)', T.avgDurationSec); kpi(ku, 'Pages / visite', T.pagesPerSession); kpi(ku, 'Rebond (%)', T.bounceRate); kpi(ku, 'Recherches', T.searches);
+      paintSpark(U.series);
+      $('audnote').textContent = (U.collecting ? 'Période : ' + d.days + ' jours' : NONE + ' sur ' + d.days + ' jours') + (U.since ? ' · depuis la date de référence ' + U.since : '');
+      table('t-views', U.topViews, NONE, titles); table('t-favs', U.topFavorites, NONE, titles);
+      table('t-search', U.topSearches.map(function (x) { return { key: x.key, label: x.key.replace(/_/g, ' '), n: x.n }; }));
+      table('t-src', U.sources.map(function (x) { return { key: x.key, label: 'Source : ' + x.key, n: x.n }; })); table('t-landing', U.landing.map(function (x) { return { key: x.key, label: 'Entrée : ' + x.key, n: x.n }; }));
+      table('t-clicks', U.clicks);
+      resolveTitles(U.topViews.concat(U.topFavorites).map(function (x) { return x.key; }).filter(function (k) { return /^\d+$/.test(k); }));
+    } else { ku.appendChild(el('span', NA, 'na')); ['t-views', 't-favs', 't-search', 't-src', 't-landing', 't-clicks'].forEach(function (i) { table(i, null, NA); }); paintSpark([]); }
+    var C = d.contacts, kc = $('k-contact'); kc.textContent = '';
+    if (C.ok) { kpi(kc, 'Messages', C.total); kpi(kc, '7 derniers jours', C.last7d); table('t-contact', C.recent.map(function (m) { return { key: String(m.at), label: (m.at ? new Date(m.at).toLocaleDateString('fr-FR') : '—') + ' · ' + (m.subject || '—'), value: m.priority || '' }; }), 'Aucun message'); }
+    else { kc.appendChild(el('span', NA, 'na')); table('t-contact', null, NA); }
+    var N = d.donations, kd = $('k-don'); kd.textContent = '';
+    if (N.ok) { kpi(kd, 'Paiement', N.open ? 'OUVERT' : 'Inactif'); kpi(kd, 'Dons enregistrés', N.received); } else kd.appendChild(el('span', NA, 'na'));
+    var X = d.technical; var rows = [['Environnement', X.environment], ['Sandbox Pi', X.piSandbox ? 'activé' : 'désactivé'], ['Version', X.commit || NA], ['Firestore', X.firestore ? 'joignable' : 'indisponible'], ['Remise à zéro', X.resetEnabled ? 'ouverte' : 'fermée'], ['Comptes de test', String(X.resettable)], ['Date de référence audience', X.audienceSince || 'aucune']];
+    table('t-tech', rows.map(function (r) { return { key: r[0], label: r[0], value: r[1] }; }));
+    $('resetcard').hidden = !X.resetEnabled;
+    $('env').textContent = X.environment === 'production' ? 'PRODUCTION' : 'DEV'; $('env').className = 'badge ' + (X.environment === 'production' ? 'prod' : 'dev');
+  }
+  async function post(body) {
+    try {
+      var r = await window.piAuth.authFetch('/api/admin', { method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      var j = {}; try { j = await r.json(); } catch (e) {}
+      return { status: r.status, body: j };
+    } catch (e) { return { status: 0, body: { error: 'COCKPIT_UNAVAILABLE' } }; }
+  }
+  var busy = false;
+  async function load() {
+    if (busy) return; busy = true; $('refresh').disabled = true;
+    var w = await post({ action: 'cockpit_whoami' });
+    if (w.status === 200 && !w.body.admin) { $('dash').hidden = true; $('tools').hidden = true; $('denied').hidden = false; $('myuid').textContent = w.body.uid; busy = false; $('refresh').disabled = false; return; }
+    $('denied').hidden = true;
+    if (w.status !== 200) { $('dash').hidden = true; $('tools').hidden = true; $('auth').textContent = (w.body.error === 'TOO_MANY_REQUESTS' ? 'Trop de demandes : réessayer plus tard.' : w.body.error === 'AUTH_DISABLED' ? 'Connexion Pi indisponible dans cet environnement (Sandbox à activer côté serveur pour tester).' : 'Service indisponible (' + (w.body.error || w.status) + ').'); busy = false; $('refresh').disabled = false; return; }
+    var r = await post({ action: 'cockpit_overview', days: Number($('range').value) });
+    busy = false; $('refresh').disabled = false;
+    if (r.status !== 200) { $('dash').hidden = true; $('auth').textContent = r.body.error === 'TOO_MANY_REQUESTS' ? 'Trop de demandes : réessayer plus tard.' : 'Tableau de bord indisponible (' + (r.body.error || r.status) + ').'; return; }
+    $('dash').hidden = false; $('tools').hidden = false; paint(r.body);
+  }
+  var loadedFor = null;
+  function paintAuth() {
+    var ok = window.piAuth && window.piAuth.state === 'signed_in';
+    var a = $('auth'); a.textContent = '';
+    if (!ok) { $('dash').hidden = true; $('tools').hidden = true; $('denied').hidden = true; loadedFor = null; if (typeof reset2 === 'function') reset2();
+      var b = el('button', 'Se connecter avec Pi'); b.type = 'button'; b.onclick = function () { window.piAuth.connect(); };
+      a.append(window.piAuth && window.piAuth.isInPiBrowser() ? 'Connexion Pi requise. ' : 'Ouvrir cette page dans Pi Browser. ', b); return; }
+    a.textContent = 'Connecté : @' + window.piAuth.user.username;
+    if (loadedFor !== window.piAuth.user.username) { loadedFor = window.piAuth.user.username; load(); }
+  }
+  $('refresh').onclick = load; $('range').onchange = load;
+  $('copyuid').onclick = function () { try { navigator.clipboard.writeText($('myuid').textContent); $('copyuid').textContent = 'Copié'; } catch (e) {} };
+
+  /* ── Remise à zéro (inchangée : aperçu puis confirmation) ── */
   var E = { NOT_ALLOWED: 'Accès refusé (administrateur, interrupteur ou liste de test).', NOT_RESETTABLE: 'Ce compte n\'est pas dans la liste de test.', TARGET_NOT_FOUND: 'Aucun compte avec ce pseudo.',
     TARGET_AMBIGUOUS: 'Pseudo ambigu : plusieurs comptes.', NO_LIBRARY: 'Aucune bibliothèque à remettre à zéro.', LIBRARY_UNREADABLE: 'Bibliothèque illisible : rien n\'a été modifié.',
     CODE_EXPIRED: 'Code expiré ou déjà utilisé : refaire l\'aperçu.', CODE_INVALID: 'Code invalide : refaire l\'aperçu.', TARGET_CHANGED: 'Le compte a changé : refaire l\'aperçu.',
@@ -38,7 +186,7 @@ label{display:flex;gap:10px;align-items:flex-start;margin:12px 0}input[type=chec
   var code = null, pseudo = null, timer = null;
   function say(t, cls) { var m = $('msg'); m.textContent = t || ''; m.className = cls || ''; }
   function reset2() { code = null; pseudo = null; clearInterval(timer); $('step2').hidden = true; $('chk').checked = false; $('apply').disabled = true; }
-  function paint() {
+  function paintLegacy() {
     var ok = window.piAuth && window.piAuth.state === 'signed_in';
     $('step1').hidden = !ok; if (!ok) reset2();
     var a = $('auth'); a.textContent = '';
@@ -73,8 +221,9 @@ label{display:flex;gap:10px;align-items:flex-start;margin:12px 0}input[type=chec
     if (r.status === 200 && r.body.ok) say('Terminé : bibliothèque de ' + p + ' remise à zéro (avant : ' + r.body.before.favs + ' favoris, ' + r.body.before.statuts + ' statuts, ' + r.body.before.notes + ' notes, ' + r.body.before.visites + ' visites).', 'ok');
     else say(E[r.body.error] || 'Erreur ' + r.status, 'err');
   };
-  document.addEventListener('va:auth', paint);
-  window.addEventListener('load', function () { setTimeout(paint, 300); });
+
+  document.addEventListener('va:auth', paintAuth);
+  window.addEventListener('load', function () { setTimeout(paintAuth, 300); });
 })();
 </script>
 </body></html>
