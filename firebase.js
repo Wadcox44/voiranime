@@ -5,8 +5,8 @@
    reliés à des API serveur lors d'une mission ultérieure.
    ═══════════════════════════════════════════════════════ */
 
-export async function trackView() {}
-export async function trackClick() {}
+export async function trackView(id) { try { window.VA_AUDIENCE?.view(id); } catch {} }
+export async function trackClick(platform) { try { window.VA_AUDIENCE?.click(platform); } catch {} }
 export async function getTopAnime() { return []; }
 export async function getTrendingAnime() { return []; }
 export async function getDuelData() { return null; }

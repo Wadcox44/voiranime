@@ -340,6 +340,7 @@
     }
   </style>
  <script src="pi-auth.js" defer></script>
+  <script src="js/audience.js" defer></script>
   <script src="js/i18n-dict.js"></script>
   <script src="js/i18n.js"></script>
   <script src="featuresManager.js"></script>
@@ -831,6 +832,7 @@ function renderPagination(currentPage, totalPages) {
 async function loadPage(page = 1) {
   const token  = (state.token = (state.token || 0) + 1); // seule la dernière demande s'affiche
   state.page    = page;
+  if (page === 1) { const q = el('catSearchInput').value.trim(); if (q && q !== state.lastQ) window.VA_AUDIENCE?.search(q); state.lastQ = q; }   // mesure agrégée (terme nettoyé côté serveur)
 
   const loader = el('catLoader');
   const empty  = el('catEmpty');
