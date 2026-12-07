@@ -3,7 +3,7 @@ name: avatars-verify
 on:
   push:
     branches: [tmp-avatars-verify]
-    paths: ['outils/avatars-resolve.mjs', '.github/workflows/avatars-verify.yml']
+    paths: ['outils/avatars-resolve.mjs', '.github/workflows/avatars-verify.yml', 'data/avatars.json']
 permissions:
   contents: read
 jobs:
