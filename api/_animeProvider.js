@@ -5,6 +5,7 @@
 // facultatif (_sharedCache.js) peut éviter des appels ; il ne partage pas la cadence.
 
 import { sharedGet, sharedSet, active as sharedActive } from './_sharedCache.js';
+import { AVATAR_IDS } from './_avatar-data.js';
 
 const BASE = 'https://api.tenrai.org/v1';
 
@@ -56,9 +57,9 @@ const ROUTES = [
   { re: /^\/seasons\/now$/, list: true, params: { ...PAGING, sfw: SFW } },
   { re: /^\/anime\/[1-9]\d{0,6}(\/(full|recommendations))?$/, sfw: true, params: {} },
   { re: /^\/anime\/[1-9]\d{0,6}\/characters$/, params: {} },
-  // Images de personnages : seulement les avatars proposés par profile.html (un identifiant libre
+  // Images de personnages : seulement les avatars du catalogue (data/avatars.json → api/_avatar-data.js ; un identifiant libre
   // permettrait d'atteindre un personnage d'un titre exclu).
-  { re: /^\/characters\/(1|3|5|11|17|30|40|62|71|80|246|36828|64495|96947|146156|158219|163921|282295|350229|430707)\/pictures$/, params: {} },
+  { re: new RegExp('^/characters/(' + AVATAR_IDS.join('|') + ')/pictures$'), params: {} },
 ];
 
 // Retourne { key, list } ou null. La clé est canonique (paramètres triés, sfw imposé sur les listes).

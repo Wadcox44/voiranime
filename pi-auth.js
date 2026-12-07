@@ -236,7 +236,7 @@
     const library = window.VALib?.mode;
     const verifying = state === 'checking' || state === 'connecting';
     // Bibliothèque du compte pas encore reçue : masquer les compteurs plutôt qu'afficher des zéros
-    document.documentElement.classList.toggle('va-lib-pending', library === 'pending' && (verifying || state === 'signed_in'));
+    document.documentElement?.classList?.toggle('va-lib-pending', library === 'pending' && (verifying || state === 'signed_in'));
     if (!box) return;
     // Contrôle discret (aucun texte explicatif) : état réel + une seule action
     box.textContent = '';
