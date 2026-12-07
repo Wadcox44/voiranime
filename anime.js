@@ -1014,7 +1014,7 @@ function renderVoix(characters) {
     .filter(function(c) { return c.character; })
     .sort(function(a, b) {
       const order = { Main: 0, Supporting: 1 };
-      return (order[a.role] || 2) - (order[b.role] || 2);
+      return (order[a.role] ?? 2) - (order[b.role] ?? 2);   // ?? : Main vaut 0 (avec || il passait après Supporting)
     })
     .slice(0, 20);
 
@@ -1031,7 +1031,7 @@ function renderVoix(characters) {
     const imgSrc  = char.images && char.images.jpg && char.images.jpg.image_url || '';
     const charName = char.name || '—';
     const vaName   = va && va.person && va.person.name || '—';
-    const role     = entry.role === 'Main' ? 'Principal' : 'Secondaire';
+    const role     = entry.role === 'Main' ? window.VA_TXT('anime.role_main', 'Principal') : window.VA_TXT('anime.role_supporting', 'Secondaire');
 
     return [
       '<div class="voice-card">',

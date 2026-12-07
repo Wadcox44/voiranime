@@ -222,12 +222,35 @@
     footer.append(nav);
   }
 
+  // Titre d'onglet et description par langue (clés littérales ; la fiche anime fixe son titre elle-même)
+  const TITLES = { index: 'title.index', catalogue: 'title.catalogue', news: 'title.news', favorites: 'title.favorites', history: 'title.history',
+    ratings: 'title.ratings', profile: 'title.profile', soutenir: 'title.soutenir', contact: 'title.contact', engagement: 'title.engagement',
+    visited: 'title.visited', watching: 'title.watching' };
+  const METAS = { index: 'meta.index', catalogue: 'meta.catalogue', anime: 'meta.anime', news: 'meta.news', favorites: 'meta.favorites',
+    history: 'meta.history', ratings: 'meta.ratings', profile: 'meta.profile', soutenir: 'meta.soutenir', contact: 'meta.contact',
+    engagement: 'meta.engagement', visited: 'meta.visited', watching: 'meta.watching' };
+  function pageMeta() {
+    const page = (window.location.pathname.split('/').pop() || 'index').replace(/\.html$/, '') || 'index';
+    if (TITLES[page] && has(TITLES[page])) {
+      document.title = t(TITLES[page]);
+      const og = document.querySelector('meta[property="og:title"]');
+      if (og) og.setAttribute('content', document.title);
+    }
+    if (METAS[page] && has(METAS[page])) {
+      for (const sel of ['meta[name="description"]', 'meta[property="og:description"]']) {
+        const m = document.querySelector(sel);
+        if (m) m.setAttribute('content', t(METAS[page]));
+      }
+    }
+  }
+
   function start() {
     keepInLinks();
     legalLinks();
     // Retour arrière vers une page restaurée avec l'ancienne langue
     window.addEventListener('pageshow', (event) => { if (event.persisted && detect() !== lang) window.location.reload(); });
     selector();
+    pageMeta();
     apply(document.body);
     // Contenus ajoutés ensuite par les scripts (menus, états, messages)
     new MutationObserver((changes) => {

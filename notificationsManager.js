@@ -135,7 +135,7 @@ function buildPanel(container, data, piUserId, onBadgeUpdate) {
       ${unreadCount > 0
         ? `<button class="notif-mark-all-btn">Mark all read</button>`
         : ''}
-      ${!isPremium
+      ${!isPremium && window.VA_ENV?.premium
         ? `<a href="soutenir.html" class="notif-premium-cta">⭐ Go Premium</a>`
         : ''}
     </div>
@@ -143,7 +143,7 @@ function buildPanel(container, data, piUserId, onBadgeUpdate) {
   container.appendChild(header);
 
   // Bandeau upgrade si free
-  if (!isPremium) {
+  if (!isPremium && window.VA_ENV?.premium) {   // bêta sans Premium : aucune invitation à s'abonner
     const upgrade = document.createElement('div');
     upgrade.className = 'notif-upgrade-banner';
     upgrade.innerHTML = `

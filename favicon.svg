@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="VoirAnime">
+  <rect width="64" height="64" rx="14" fill="#020617"/>
+  <path d="M8 16h11l8 22 8-22h4L27 50 8 16z" fill="#22d3ee"/>
+  <path d="M33 50l12-34h7l6 34h-8l-1-8h-6l-3 8h-7zm14-14h4l-1.5-12L47 36z" fill="#a78bfa" fill-rule="evenodd"/>
+</svg>

@@ -56,16 +56,34 @@ async function fetchUrl(start) {
   throw new Error('too many redirects');
 }
 
+// Entités : un flux RSS est du XML. Le texte hors CDATA est décodé une fois (XML) ; les titres, souvent
+// doublement encodés par les éditeurs (&amp;#8217;), sont ensuite ramenés en texte brut. Le client échappe à l'affichage.
+const NAMED = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: '\u00a0', hellip: '…', ndash: '–', mdash: '—',
+  lsquo: '‘', rsquo: '’', ldquo: '“', rdquo: '”', laquo: '«', raquo: '»', eacute: 'é', egrave: 'è', agrave: 'à', ccedil: 'ç' };
+function decodeEntities(str, named = true) {
+  return String(str).replace(/&(?:#(\d{1,7})|#x([0-9a-f]{1,6})|(\w{2,8}));/gi, (m, dec, hex, name) => {
+    if (dec || hex) {
+      const cp = dec ? parseInt(dec, 10) : parseInt(hex, 16);
+      return cp > 0 && cp <= 0x10ffff && !(cp >= 0xd800 && cp <= 0xdfff) ? String.fromCodePoint(cp) : m;
+    }
+    const v = NAMED[name.toLowerCase()];
+    return v !== undefined && (named || /^(amp|lt|gt|quot|apos)$/i.test(name)) ? v : m;
+  });
+}
+const decodeXml = (str) => decodeEntities(str, false);
+const plainText = (str) => decodeEntities(decodeEntities(String(str).replace(/<[^>]*>/g, ' ')))
+  .replace(/\s+/g, ' ').trim();
+
 function getText(raw, tag) {
   const mC = new RegExp(`<${tag}[^>]*><!\\[CDATA\\[([\\s\\S]*?)\\]\\]><\\/${tag}>`, 'i').exec(raw);
-  if (mC) return mC[1].trim();
+  if (mC) return mC[1].trim();                       // CDATA : littéral, jamais décodé en XML
   const mP = new RegExp(`<${tag}[^>]*>([^<]*)<\\/${tag}>`, 'i').exec(raw);
-  return mP ? mP[1].trim() : '';
+  return mP ? decodeXml(mP[1]).trim() : '';
 }
 
 function getAttr(raw, tag, attr) {
   const m = new RegExp(`<${tag}[^>]+${attr}=["']([^"']+)["']`, 'i').exec(raw);
-  return m ? m[1] : '';
+  return m ? decodeXml(m[1]) : '';
 }
 
 function extractImage(raw) {
@@ -75,17 +93,17 @@ function extractImage(raw) {
   if (thumb) return thumb;
   const desc = getText(raw, 'description') || getText(raw, 'content:encoded') || '';
   const m = desc.match(/<img[^>]+src=["']([^"']+)["']/i);
-  return m ? m[1] : '';
+  return m ? decodeXml(m[1]) : '';
 }
 
-function parseRSS(xml, count) {
+export function parseRSS(xml, count) {
   const items = [];
   const re = /<item[\s>]([\s\S]*?)<\/item>/gi;
   let m;
   while ((m = re.exec(xml)) !== null && items.length < count) {
     const raw = m[1];
     items.push({
-      title:       getText(raw, 'title'),
+      title:       plainText(getText(raw, 'title')),
       link:        getText(raw, 'link') || getText(raw, 'guid'),
       pubDate:     getText(raw, 'pubDate') || getText(raw, 'dc:date'),
       description: getText(raw, 'description'),

@@ -5,7 +5,18 @@
   <script src="js/env.js"></script>
   <script src="js/library.js"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <title>VoirAnime — News Anime</title>
+  <title>VoirAnime — Actus anime</title>
+  <link rel="icon" href="favicon.ico" sizes="any"/>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml"/>
+  <link rel="apple-touch-icon" href="apple-touch-icon.png"/>
+  <meta name="theme-color" content="#020617"/>
+  <meta name="description" content="Les actualités anime : sorties, annonces et tendances issues de sources spécialisées."/>
+  <meta property="og:site_name" content="VoirAnime"/>
+  <meta property="og:type" content="website"/>
+  <meta property="og:title" content="VoirAnime — Actus anime"/>
+  <meta property="og:description" content="Les actualités anime : sorties, annonces et tendances issues de sources spécialisées."/>
+  <meta property="og:image" content="https://voir-anime.vercel.app/og-image.png"/>
+  <meta name="twitter:card" content="summary_large_image"/>
   <link rel="stylesheet" href="style.css"/>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;900&family=Playfair+Display:ital,wght@1,700&display=swap" rel="stylesheet">
@@ -770,7 +781,7 @@
 
     <!-- Load more -->
     <div class="news-load-more" id="newsLoadMore" style="display:none">
-      <button class="news-load-more-btn" id="newsLoadMoreBtn">Charger plus d'articles ↓</button>
+      <button class="news-load-more-btn" id="newsLoadMoreBtn">Charger la suite ↓</button>
     </div>
 
   </div>
@@ -844,15 +855,21 @@
   var reactions = {};
 
   /* ── Utilitaires ── */
+  // Texte traduit (dictionnaire), repli français si le dictionnaire est absent
+  function tr(key, fallback, n) {
+    try { if (window.t) return window.t(key, n === undefined ? undefined : [n]); } catch (_) {}
+    return n === undefined ? fallback : fallback.replace('{0}', n);
+  }
+
   function timeAgo(dateStr) {
     if (!dateStr) return '';
     var d = new Date(dateStr);
     if (isNaN(d)) return '';
     var diff = (Date.now() - d.getTime()) / 1000;
-    if (diff < 60)  return 'À l\'instant';
-    if (diff < 3600) return 'il y a ' + Math.floor(diff / 60) + ' min';
-    if (diff < 86400) return 'il y a ' + Math.floor(diff / 3600) + 'h';
-    if (diff < 172800) return 'il y a ' + Math.floor(diff / 86400) + ' j';
+    if (diff < 60)  return tr('n.now', 'À l\'instant');
+    if (diff < 3600) return tr('n.ago_min', 'il y a {0} min', Math.floor(diff / 60));
+    if (diff < 86400) return tr('n.ago_h', 'il y a {0} h', Math.floor(diff / 3600));
+    if (diff < 172800) return tr('n.ago_d', 'il y a {0} j', Math.floor(diff / 86400));
     return d.toLocaleDateString(window.I18N?.locale, { day:'numeric', month:'short' });
   }
 
@@ -865,18 +882,18 @@
 
   function getBadge(article) {
     var age = getAgeHours(article.pubDate);
-    if (age < 0.5) return '<span class="nbadge nbadge-breaking">Breaking</span>';
-    if (age < 3)   return '<span class="nbadge nbadge-hot">🔥 Hot</span>';
-    if (age < 12)  return '<span class="nbadge nbadge-new">✨ New</span>';
-    if (age < 24)  return '<span class="nbadge nbadge-today">Today</span>';
+    if (age < 0.5) return '<span class="nbadge nbadge-breaking">' + tr('n.breaking', 'Breaking') + '</span>';
+    if (age < 3)   return '<span class="nbadge nbadge-hot">' + tr('n.hot', '🔥 Hot') + '</span>';
+    if (age < 12)  return '<span class="nbadge nbadge-new">' + tr('n.new', '✨ Nouveau') + '</span>';
+    if (age < 24)  return '<span class="nbadge nbadge-today">' + tr('n.today', 'Aujourd\'hui') + '</span>';
     return '';
   }
 
   function getSpotlightBadge(age) {
-    if (age < 1)  return { cls: 'nbadge-breaking', txt: 'Breaking' };
-    if (age < 6)  return { cls: 'nbadge-hot',      txt: '🔥 Hot' };
-    if (age < 24) return { cls: 'nbadge-new',       txt: '✨ New' };
-    return               { cls: 'nbadge-today',     txt: 'Today' };
+    if (age < 1)  return { cls: 'nbadge-breaking', txt: tr('n.breaking', 'Breaking') };
+    if (age < 6)  return { cls: 'nbadge-hot',      txt: tr('n.hot', '🔥 Hot') };
+    if (age < 24) return { cls: 'nbadge-new',       txt: tr('n.new', '✨ Nouveau') };
+    return               { cls: 'nbadge-today',     txt: tr('n.today', 'Aujourd\'hui') };
   }
 
   function extractImg(article) {
@@ -892,7 +909,10 @@
     var raw = (article.description || article.content || '').replace(/(<([^>]+)>)/gi, '');
     var ta = document.createElement('textarea');
     ta.innerHTML = raw;
-    var txt = ta.value.trim();
+    var txt = ta.value;
+    // Flux doublement encodés (&amp;#8217;) : un second décodage, puis retrait des balises révélées
+    if (/&(#\d+|#x[0-9a-f]+|amp|lt|gt|quot);/i.test(txt)) { ta.innerHTML = txt; txt = ta.value.replace(/<[^>]*>/g, ' '); }
+    txt = txt.replace(/\s+/g, ' ').trim();
     return txt.length > 160 ? txt.substring(0, 160) + '…' : txt;
   }
 
@@ -1114,7 +1134,7 @@
         if (currentArticles.length > PAGE_SIZE) {
           if (loadMore) loadMore.style.display = 'flex';
           var btn = document.getElementById('newsLoadMoreBtn');
-          if (btn) { btn.disabled = false; btn.textContent = 'Charger plus d\'articles ↓'; }
+          if (btn) { btn.disabled = false; btn.textContent = 'Charger la suite ↓'; }
         }
 
         // Trending tags dynamiques

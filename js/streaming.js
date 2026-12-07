@@ -10,12 +10,14 @@
   const PLATFORMS = {
     crunchyroll: {
       hosts: ['crunchyroll.com'],
+      locale: true, // préfixe de langue éventuel (/fr/series/…) : retiré, Crunchyroll redirige vers la langue de la personne
       paths: [/^\/series\/[A-Z0-9]{6,12}(\/[a-z0-9-]{1,100})?$/i, /^\/watch\/[A-Z0-9]{6,12}(\/[a-z0-9-]{1,100})?$/i], // fiche série d'abord
       search: (q) => `https://www.crunchyroll.com/search?q=${q}`,
       home: 'https://www.crunchyroll.com/',
     },
     netflix: {
       hosts: ['netflix.com'],
+      locale: true, // /fr/title/…, /ma-fr/title/… : préfixe pays-langue retiré (Netflix redirige selon le pays)
       paths: [/^\/title\/\d{5,10}$/],
       search: (q) => `https://www.netflix.com/search?q=${q}`,
       home: 'https://www.netflix.com/',
@@ -24,6 +26,7 @@
     adn: {
       hosts: ['animationdigitalnetwork.com', 'animationdigitalnetwork.fr'],
       paths: [/^\/[a-z0-9_\/-]{1,120}$/i],
+      deny: /^\/(?:[a-z]{2}\/)?(?:login|connexion|register|inscription|signup|account|compte|abonnement|subscribe|checkout|redeem|offre|gift|cadeau|aide|help|support|contact)(?:\/|$)/i, // pages de compte/paiement jamais proposées
       search: null,
       home: 'https://animationdigitalnetwork.com/',
     },
@@ -58,9 +61,11 @@
     if (/(^|\.)(justwatch\.com|pxf\.io)$/.test(u.hostname)) return null;
     for (const [platform, def] of Object.entries(PLATFORMS)) {
       if (!def.hosts.some((h) => u.hostname === h || u.hostname.endsWith('.' + h))) continue;
-      const rank = def.paths.findIndex((re) => re.test(u.pathname));
+      const path = def.locale ? u.pathname.replace(/^\/[a-z]{2}(?:-[a-z0-9]{2,3})?(?=\/)/i, '') : u.pathname;
+      if (def.deny && def.deny.test(path)) return null;
+      const rank = def.paths.findIndex((re) => re.test(path));
       if (rank === -1) return null;
-      return { platform, rank, country: /^[a-z]{2}$/.test(country) ? country : '', url: `https://${u.hostname}${u.pathname}` };
+      return { platform, rank, country: /^[a-z]{2}$/.test(country) ? country : '', url: `https://${u.hostname}${path}` };
     }
     return null;
   }

@@ -6,7 +6,18 @@
   <script src="js/library.js"></script>
   <script src="js/anime-data.js"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <title>VoirAnime — Profile</title>
+  <title>VoirAnime — Mon profil</title>
+  <link rel="icon" href="favicon.ico" sizes="any"/>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml"/>
+  <link rel="apple-touch-icon" href="apple-touch-icon.png"/>
+  <meta name="theme-color" content="#020617"/>
+  <meta name="description" content="Ton profil VoirAnime : statistiques, listes et préférences."/>
+  <meta property="og:site_name" content="VoirAnime"/>
+  <meta property="og:type" content="website"/>
+  <meta property="og:title" content="VoirAnime — Mon profil"/>
+  <meta property="og:description" content="Ton profil VoirAnime : statistiques, listes et préférences."/>
+  <meta property="og:image" content="https://voir-anime.vercel.app/og-image.png"/>
+  <meta name="twitter:card" content="summary_large_image"/>
   <link rel="stylesheet" href="style.css"/>
   <link rel="stylesheet" href="contact-modal.css"/>
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1504,7 +1515,7 @@
       if (hrs === 0) {
         phraseEng.textContent = 'Termine ton premier anime pour voir tes heures !';
       } else if (hrs < 10) {
-        phraseEng.textContent = 'Tu commence à t\'investir — continue !';
+        phraseEng.textContent = 'Tu commences à t\'investir — continue !';
       } else if (hrs < 50) {
         phraseEng.textContent = 'Déjà ' + hrs + 'h devant des animes — beau palmarès !';
       } else if (hrs < 200) {
@@ -1828,7 +1839,7 @@
         if (count > 50) {
           var sp = el('premSocialProof');
           if (sp) {
-            sp.innerHTML = '❤️ <strong>Plus de '+count+' passionés</strong> ont choisi l\'abonnement Premium';
+            sp.innerHTML = '❤️ <strong>Plus de '+count+' passionnés</strong> ont choisi l\'abonnement Premium';
             sp.style.display = '';
           }
         }
