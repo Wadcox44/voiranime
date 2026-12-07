@@ -32,6 +32,15 @@ for (const it of ids.values()) {
       break outer;
     }
   }
+  // Nom différent de l'attendu (ou introuvable) : candidats par recherche, pour corriger l'identifiant
+  const norm = (x) => String(x).toLowerCase().normalize('NFD').replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter((w) => w.length > 1);
+  const bad = rec.status !== 'OK' || !norm(it.expected).some((w) => norm(rec.name).includes(w)) || (it.series !== '(legacy)' && !(rec.animes || []).length);
+  if (bad && it.series !== '(legacy)') {
+    await sleep(700);
+    const q = get(BASES[0] + '/characters?limit=6&order_by=favorites&sort=desc&q=' + encodeURIComponent(it.expected));
+    try { rec.cands = JSON.parse(q.body).data.slice(0, 6).map((c) => ({ id: c.mal_id, name: c.name })); } catch (e) { rec.cands = 'ERR ' + q.status; }
+    rec.flag = 'A CORRIGER';
+  }
   dead = rec.status.startsWith('ERR') ? dead + 1 : 0;
   out.push(rec);
   await sleep(700);
