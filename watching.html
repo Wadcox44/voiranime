@@ -72,7 +72,8 @@
       .subpage-grid { grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)) !important; }
     }
     @media (max-width: 768px) {
-      .watch-tabs { padding: 0 16px 16px; }
+      .watch-tabs { padding: 0 16px 16px; flex-wrap: wrap; overflow-x: visible; }
+      .watch-tab { flex: 1 1 auto; justify-content: center; padding: 8px 12px; }
     }
   </style>
   <script src="js/audience.js" defer></script>

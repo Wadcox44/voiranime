@@ -6084,6 +6084,8 @@ a:active {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
   gap: 14px;
+  width: 100%;
+  box-sizing: border-box;
   max-width: 1160px;
   margin: 0 auto 40px;
   padding: 0 48px;
@@ -7328,3 +7330,44 @@ html:not(.va-no-donations) .va-donations-off { display: none; }
 /* Loupe commune (M24-A2) : page Contact, barre étroite avec Retour + logo → icône seule */
 .c-navbar-spacer .search-toggle { width: 36px; padding: 0; border-radius: 50%; }
 .c-navbar-spacer .search-toggle .search-toggle-label { display: none !important; }
+
+/* ═══════════════════════════════════════════════════════════════════
+   M26 — Harmonisation globale (identité inchangée : mêmes couleurs, mêmes polices)
+   Jeu de tokens d'espacement et composants communs à toutes les pages.
+═══════════════════════════════════════════════════════════════════ */
+:root { --va-gutter: clamp(14px, 4vw, 48px); --va-radius: 14px; --va-radius-sm: 10px; --va-ctl-h: 40px; }
+body { overflow-x: clip; }
+img, video, canvas, svg, iframe { max-width: 100%; }
+/* Bouton Retour : plus discret, même gabarit partout */
+.va-back-btn {
+  min-height: 36px !important; padding: 6px 14px !important; border-radius: 18px !important;
+  font: 600 0.8rem var(--font) !important; box-shadow: 0 2px 10px rgba(0,0,0,0.35) !important;
+  background: var(--ink3) !important; border: 1px solid var(--b2) !important; color: var(--text2) !important;
+  transition: color .15s, border-color .15s;
+}
+.va-back-btn:hover { color: var(--text) !important; border-color: var(--b-violet, var(--b2)) !important; }
+/* En-têtes de sous-pages : fil d'Ariane au-dessus, titre aligné à gauche, compteur à droite */
+.subpage-header, .subpage-controls, .subpage-grid, .subpage-activity { padding-left: var(--va-gutter); padding-right: var(--va-gutter); }
+.subpage-header {
+  flex-wrap: wrap; align-items: baseline; gap: 4px 14px;
+  padding-top: calc(var(--nav-h) + 56px); padding-bottom: 18px;
+}
+.subpage-back { flex: 0 0 100%; order: -1; font-size: 0.78rem; }
+.subpage-title { font-size: clamp(1.35rem, 4.2vw, 1.75rem); line-height: 1.2; flex: 0 1 auto; margin: 0; }
+.subpage-meta { margin-right: auto; }
+.subpage-grid { gap: clamp(10px, 2vw, 16px); }
+@media (max-width: 768px) {
+  .subpage-header { padding-top: calc(var(--nav-h) + 52px); }
+  .subpage-title { font-size: 1.4rem; }
+}
+/* États vides : même présentation partout (Visités n'avait aucun style) */
+.visited-empty { text-align: center; padding: 56px 20px; color: var(--muted); max-width: 400px; margin: 0 auto; }
+.visited-empty-icon { font-size: 3rem; margin-bottom: 14px; display: block; }
+.visited-empty-title { font-size: 1.05rem; font-weight: 800; color: var(--text); margin-bottom: 8px; }
+.visited-empty p { font-size: 0.9rem; line-height: 1.5; margin: 0 0 20px; }
+.visited-empty a {
+  display: inline-block; background: var(--pink); color: #fff; font-size: 0.82rem; font-weight: 700;
+  padding: 10px 22px; border-radius: 20px; text-decoration: none;
+}
+.subpage-header, .subpage-controls, .subpage-activity { width: 100%; box-sizing: border-box; }
+.visited-sort, .watch-tabs { padding-left: var(--va-gutter) !important; padding-right: var(--va-gutter) !important; max-width: 1160px; margin-left: auto; margin-right: auto; width: 100%; box-sizing: border-box; }
