@@ -1,313 +1,359 @@
 {
  "_note": "Source unique des collections d'avatars. Ne pas éditer api/_avatar-data.js ni js/avatar-data.js : node scripts/avatars-build.mjs les régénère. Les identifiants sont des personnages MyAnimeList (Jikan). Vérifier avec : node outils/verifier-avatars.mjs",
  "legacy": [
- 17,
- 40,
- 246,
- 36828,
- 5,
- 62,
- 3,
- 80,
- 71,
- 30,
- 64495,
- 146156,
- 158219,
- 163921,
- 11,
- 1,
- 350229,
- 430707,
- 282295,
- 96947
+  17,
+  40,
+  246,
+  36828,
+  5,
+  62,
+  3,
+  80,
+  71,
+  30,
+  64495,
+  146156,
+  158219,
+  163921,
+  11,
+  1,
+  96947
  ],
  "series": [
- {
-  "key": "naruto",
-  "name": "Naruto",
-  "chars": [
-   [
-    17,
-    "Naruto Uzumaki"
-   ],
-   [
-    13,
-    "Sasuke Uchiha"
-   ],
-   [
-    145,
-    "Sakura Haruno"
-   ],
-   [
-    85,
-    "Kakashi Hatake"
-   ],
-   [
-    14,
-    "Itachi Uchiha"
-   ],
-   [
-    1662,
-    "Gaara"
+  {
+   "key": "naruto",
+   "name": "Naruto",
+   "chars": [
+    [
+     17,
+     "Naruto Uzumaki",
+     "2/284121"
+    ],
+    [
+     13,
+     "Sasuke Uchiha",
+     "9/131317"
+    ],
+    [
+     145,
+     "Sakura Haruno",
+     "9/69275"
+    ],
+    [
+     85,
+     "Kakashi Hatake",
+     "7/284129"
+    ],
+    [
+     14,
+     "Itachi Uchiha",
+     "9/284122"
+    ],
+    [
+     1662,
+     "Gaara",
+     "10/293375"
+    ]
    ]
-  ]
- },
- {
-  "key": "onepiece",
-  "name": "One Piece",
-  "chars": [
-   [
-    40,
-    "Monkey D. Luffy"
-   ],
-   [
-    62,
-    "Roronoa Zoro"
-   ],
-   [
-    723,
-    "Nami"
-   ],
-   [
-    724,
-    "Usopp"
-   ],
-   [
-    305,
-    "Sanji"
-   ],
-   [
-    309,
-    "Tony Tony Chopper"
+  },
+  {
+   "key": "onepiece",
+   "name": "One Piece",
+   "chars": [
+    [
+     40,
+     "Monkey D. Luffy",
+     "9/310307"
+    ],
+    [
+     62,
+     "Roronoa Zoro",
+     "3/100534"
+    ],
+    [
+     723,
+     "Nami",
+     "6/59914"
+    ],
+    [
+     724,
+     "Usopp",
+     "16/188076"
+    ],
+    [
+     305,
+     "Sanji",
+     "5/136769"
+    ],
+    [
+     309,
+     "Tony Tony Chopper",
+     "3/100536"
+    ]
    ]
-  ]
- },
- {
-  "key": "dragonball",
-  "name": "Dragon Ball",
-  "chars": [
-   [
-    246,
-    "Son Goku"
-   ],
-   [
-    913,
-    "Vegeta"
+  },
+  {
+   "key": "dragonball",
+   "name": "Dragon Ball",
+   "chars": [
+    [
+     246,
+     "Son Goku",
+     "15/72546"
+    ],
+    [
+     913,
+     "Vegeta",
+     "14/86185"
+    ]
    ]
-  ]
- },
- {
-  "key": "bleach",
-  "name": "Bleach",
-  "chars": [
-   [
-    5,
-    "Ichigo Kurosaki"
-   ],
-   [
-    53,
-    "Rukia Kuchiki"
-   ],
-   [
-    67,
-    "Orihime Inoue"
+  },
+  {
+   "key": "bleach",
+   "name": "Bleach",
+   "chars": [
+    [
+     5,
+     "Ichigo Kurosaki",
+     "3/512788"
+    ],
+    [
+     6,
+     "Rukia Kuchiki",
+     "2/78215"
+    ],
+    [
+     7,
+     "Orihime Inoue",
+     "9/505076"
+    ]
    ]
-  ]
- },
- {
-  "key": "deathnote",
-  "name": "Death Note",
-  "chars": [
-   [
-    80,
-    "Light Yagami"
-   ],
-   [
-    71,
-    "L"
+  },
+  {
+   "key": "deathnote",
+   "name": "Death Note",
+   "chars": [
+    [
+     80,
+     "Light Yagami",
+     "6/63870"
+    ],
+    [
+     71,
+     "L",
+     "10/249647"
+    ]
    ]
-  ]
- },
- {
-  "key": "fma",
-  "name": "Fullmetal Alchemist",
-  "chars": [
-   [
-    11,
-    "Edward Elric"
-   ],
-   [
-    12,
-    "Alphonse Elric"
-   ],
-   [
-    68,
-    "Roy Mustang"
+  },
+  {
+   "key": "fma",
+   "name": "Fullmetal Alchemist",
+   "chars": [
+    [
+     11,
+     "Edward Elric",
+     "9/72533"
+    ],
+    [
+     12,
+     "Alphonse Elric",
+     "5/54265"
+    ],
+    [
+     68,
+     "Roy Mustang",
+     "11/510227"
+    ]
    ]
-  ]
- },
- {
-  "key": "aot",
-  "name": "L'Attaque des Titans",
-  "chars": [
-   [
-    40882,
-    "Eren Yeager"
-   ],
-   [
-    40881,
-    "Mikasa Ackerman"
-   ],
-   [
-    46494,
-    "Armin Arlert"
-   ],
-   [
-    45627,
-    "Levi"
+  },
+  {
+   "key": "aot",
+   "name": "L'Attaque des Titans",
+   "chars": [
+    [
+     40882,
+     "Eren Yeager",
+     "10/216895"
+    ],
+    [
+     40881,
+     "Mikasa Ackerman",
+     "9/215563"
+    ],
+    [
+     46494,
+     "Armin Arlert",
+     "8/220267"
+    ],
+    [
+     45627,
+     "Levi",
+     "2/241413"
+    ]
    ]
-  ]
- },
- {
-  "key": "kimetsu",
-  "name": "Demon Slayer",
-  "chars": [
-   [
-    146156,
-    "Tanjiro Kamado"
-   ],
-   [
-    146157,
-    "Nezuko Kamado"
-   ],
-   [
-    146158,
-    "Zenitsu Agatsuma"
-   ],
-   [
-    146159,
-    "Inosuke Hashibira"
+  },
+  {
+   "key": "kimetsu",
+   "name": "Demon Slayer",
+   "chars": [
+    [
+     146156,
+     "Tanjiro Kamado",
+     "6/386735"
+    ],
+    [
+     146157,
+     "Nezuko Kamado",
+     "2/378254"
+    ],
+    [
+     146158,
+     "Zenitsu Agatsuma",
+     "10/459689"
+    ],
+    [
+     146159,
+     "Inosuke Hashibira",
+     "3/329560"
+    ]
    ]
-  ]
- },
- {
-  "key": "jjk",
-  "name": "Jujutsu Kaisen",
-  "chars": [
-   [
-    163846,
-    "Yuji Itadori"
-   ],
-   [
-    164471,
-    "Satoru Gojo"
-   ],
-   [
-    164470,
-    "Megumi Fushiguro"
-   ],
-   [
-    164472,
-    "Nobara Kugisaki"
+  },
+  {
+   "key": "jjk",
+   "name": "Jujutsu Kaisen",
+   "chars": [
+    [
+     163847,
+     "Yuji Itadori",
+     "6/467646"
+    ],
+    [
+     164471,
+     "Satoru Gojo",
+     "15/422168"
+    ],
+    [
+     164470,
+     "Megumi Fushiguro",
+     "12/621887"
+    ],
+    [
+     164472,
+     "Nobara Kugisaki",
+     "12/422313"
+    ]
    ]
-  ]
- },
- {
-  "key": "hxh",
-  "name": "Hunter x Hunter",
-  "chars": [
-   [
-    30,
-    "Gon Freecss"
-   ],
-   [
-    27,
-    "Killua Zoldyck"
-   ],
-   [
-    28,
-    "Kurapika"
-   ],
-   [
-    29,
-    "Leorio"
+  },
+  {
+   "key": "hxh",
+   "name": "Hunter x Hunter",
+   "chars": [
+    [
+     30,
+     "Gon Freecss",
+     "11/174517"
+    ],
+    [
+     27,
+     "Killua Zoldyck",
+     "2/327920"
+    ],
+    [
+     28,
+     "Kurapika",
+     "3/549312"
+    ],
+    [
+     29,
+     "Leorio",
+     "11/549311"
+    ]
    ]
-  ]
- },
- {
-  "key": "bebop",
-  "name": "Cowboy Bebop",
-  "chars": [
-   [
-    1,
-    "Spike Spiegel"
-   ],
-   [
-    2,
-    "Faye Valentine"
-   ],
-   [
-    3,
-    "Jet Black"
+  },
+  {
+   "key": "bebop",
+   "name": "Cowboy Bebop",
+   "chars": [
+    [
+     1,
+     "Spike Spiegel",
+     "11/516853"
+    ],
+    [
+     2,
+     "Faye Valentine",
+     "15/264961"
+    ],
+    [
+     3,
+     "Jet Black",
+     "11/253723"
+    ]
    ]
-  ]
- },
- {
-  "key": "codegeass",
-  "name": "Code Geass",
-  "chars": [
-   [
-    417,
-    "Lelouch Lamperouge"
-   ],
-   [
-    418,
-    "Suzaku Kururugi"
+  },
+  {
+   "key": "codegeass",
+   "name": "Code Geass",
+   "chars": [
+    [
+     417,
+     "Lelouch Lamperouge",
+     "8/406163"
+    ],
+    [
+     559,
+     "Suzaku Kururugi",
+     "2/31564"
+    ]
    ]
-  ]
- },
- {
-  "key": "steinsgate",
-  "name": "Steins;Gate",
-  "chars": [
-   [
-    35252,
-    "Rintarou Okabe"
-   ],
-   [
-    34470,
-    "Kurisu Makise"
+  },
+  {
+   "key": "steinsgate",
+   "name": "Steins;Gate",
+   "chars": [
+    [
+     35252,
+     "Rintarou Okabe",
+     "6/122643"
+    ],
+    [
+     34470,
+     "Kurisu Makise",
+     "10/310993"
+    ]
    ]
-  ]
- },
- {
-  "key": "opm",
-  "name": "One Punch Man",
-  "chars": [
-   [
-    73935,
-    "Saitama"
-   ],
-   [
-    73936,
-    "Genos"
+  },
+  {
+   "key": "opm",
+   "name": "One Punch Man",
+   "chars": [
+    [
+     73935,
+     "Saitama",
+     "11/294388"
+    ],
+    [
+     73979,
+     "Genos",
+     "9/297329"
+    ]
    ]
-  ]
- },
- {
-  "key": "sao",
-  "name": "Sword Art Online",
-  "chars": [
-   [
-    36765,
-    "Kirito"
-   ],
-   [
-    36828,
-    "Asuna Yuuki"
+  },
+  {
+   "key": "sao",
+   "name": "Sword Art Online",
+   "chars": [
+    [
+     36765,
+     "Kirito",
+     "7/204821"
+    ],
+    [
+     36828,
+     "Asuna Yuuki",
+     "15/262053"
+    ]
    ]
-  ]
- }
+  }
  ]
 }

@@ -1658,9 +1658,10 @@
     } catch (e) {} };
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', notice); else notice();   // pi-auth.js (différé) met la photo de côté avant
     el('profileAvatarWrap')?.addEventListener('click', openAvatarModal);
+    ['pointerenter', 'touchstart'].forEach(function(ev) { el('profileAvatarWrap')?.addEventListener(ev, avmWarm, { passive: true, once: true }); });
   }
 
-  var avm = { series: null, query: '', gen: 0, timer: null, queue: [] };
+  var avm = { series: null, query: '', gen: 0, timer: null, queue: [], warmed: false };
   function seriesOf(id) {
     for (var i = 0; i < VAV.series.length; i++) for (var j = 0; j < VAV.series[i].chars.length; j++) if (VAV.series[i].chars[j].id === id) return VAV.series[i];
     return null;
@@ -1692,7 +1693,7 @@
     opt.dataset.img = img;
     var old = opt.querySelector('.avatar-loading-placeholder, .avatar-missing');
     var im = document.createElement('img'); im.src = img; im.alt = name; im.loading = 'lazy';
-    im.onerror = function() { opt.dataset.img = ''; var m = document.createElement('div'); m.className = 'avatar-missing'; m.textContent = '↻'; m.title = tx('av.missing', 'Image indisponible : touche pour réessayer'); if (im.parentNode) im.parentNode.replaceChild(m, im); };
+    im.onerror = function() { opt.dataset.img = ''; if (opt.dataset.direct !== 'x' && opt.dataset.id) { opt.dataset.direct = 'x'; if (im.parentNode) { var ph0 = document.createElement('div'); ph0.className = 'avatar-loading-placeholder'; im.parentNode.replaceChild(ph0, im); } avm.queue.push(opt); avmStart(avm.gen); return; } var m = document.createElement('div'); m.className = 'avatar-missing'; m.textContent = '↻'; m.title = tx('av.missing', 'Image indisponible : touche pour réessayer'); if (im.parentNode) im.parentNode.replaceChild(m, im); };
     if (old) opt.replaceChild(im, old); else opt.insertBefore(im, opt.firstChild);
   }
   function avmLoad(opt, gen) {
@@ -1704,14 +1705,22 @@
       if (gen === avm.gen && opt.isConnected) avmSetImg(opt, img, opt.dataset.name);
     });
   }
-  // Chargement progressif : une image à la fois, uniquement pour ce qui est affiché (limite Jikan), annulé à chaque changement de vue
+  // Chargement progressif : 3 voies en parallèle (limite de VA_DATA), uniquement pour ce qui est affiché, annulé à chaque changement de vue
+  function avmMarkMissing(opt, gen) {
+    if (gen === avm.gen && opt.isConnected && !opt.querySelector('.avatar-missing')) { var ph = opt.querySelector('.avatar-loading-placeholder'); if (ph) { ph.className = 'avatar-missing'; ph.textContent = '↻'; ph.title = tx('av.missing', 'Image indisponible : touche pour réessayer'); } }
+  }
   function avmPump(gen) {
     if (gen !== avm.gen) return;
     var opt = avm.queue.shift(); if (!opt) return;
     if (!opt.isConnected || opt.dataset.img) return avmPump(gen);
-    avmLoad(opt, gen).catch(function() {
-      if (gen === avm.gen && opt.isConnected && !opt.querySelector('.avatar-missing')) { var ph = opt.querySelector('.avatar-loading-placeholder'); if (ph) { ph.className = 'avatar-missing'; ph.textContent = '↻'; ph.title = tx('av.missing', 'Image indisponible : touche pour réessayer'); } }
-    }).then(function() { avm.timer = setTimeout(function() { avmPump(gen); }, 320); });
+    avmLoad(opt, gen).catch(function() { avmMarkMissing(opt, gen); }).then(function() { avmPump(gen); });
+  }
+  function avmStart(gen) { for (var k = 0; k < 3; k++) avmPump(gen); }
+  // Préchauffage : dès qu'on touche l'avatar, résoudre en arrière-plan les images de la série qui sera affichée
+  function avmWarm() {
+    if (avm.warmed || !VAV.series.length) return; avm.warmed = true;
+    var saved = getSavedAvatar(), s0 = (saved && seriesOf(Number(saved.id))) || VAV.series[0], cache = getAvatarCache();
+    s0.chars.forEach(function(c) { if (!c.img && !cache[c.id] && window.VA_DATA) window.VA_DATA.get('/characters/' + c.id + '/pictures').then(function(d) { var u = d && d.data && d.data[0] && d.data[0].jpg && d.data[0].jpg.image_url; if (typeof u === 'string' && /^https:\/\//.test(u)) { var ch = getAvatarCache(); ch[c.id] = u; saveAvatarCache(ch); } }).catch(function() {}); });
   }
   function avmRender() {
     var grid = el('avatarGrid'); if (!grid) return;
@@ -1732,10 +1741,12 @@
       var nm = document.createElement('div'); nm.className = 'avatar-option-name'; nm.textContent = it.c.name; opt.appendChild(nm);
       if (avm.query) { var sn = document.createElement('div'); sn.className = 'avatar-option-series'; sn.textContent = it.s.name; opt.appendChild(sn); }
       grid.appendChild(opt);
-      if (typeof cache[it.c.id] === 'string' && /^https:\/\//.test(cache[it.c.id])) avmSetImg(opt, cache[it.c.id], it.c.name);
+      var direct = it.c.img ? 'https://cdn.myanimelist.net/images/characters/' + it.c.img + '.jpg' : '';
+      if (direct) avmSetImg(opt, direct, it.c.name);
+      else if (typeof cache[it.c.id] === 'string' && /^https:\/\//.test(cache[it.c.id])) avmSetImg(opt, cache[it.c.id], it.c.name);
       else avm.queue.push(opt);
     });
-    avmPump(gen);
+    avmStart(gen);
   }
   function avmApply(id, img) {
     var modal = el('avatarModal');

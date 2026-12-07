@@ -4,17 +4,18 @@ const src = JSON.parse(fs.readFileSync(new URL('../data/avatars.json', import.me
 const seen = new Set();
 for (const s of src.series) {
   if (!/^[a-z0-9]+$/.test(s.key) || typeof s.name !== 'string' || !s.chars.length) throw new Error('série invalide : ' + s.key);
-  for (const [id, name] of s.chars) {
+  for (const [id, name, img] of s.chars) {
+    if (img !== undefined && !/^\d{1,3}\/\d{1,9}$/.test(img)) throw new Error('image invalide pour ' + id + ' : ' + img);
     if (!Number.isInteger(id) || id <= 0 || id >= 10_000_000 || typeof name !== 'string' || !name) throw new Error('personnage invalide : ' + id);
     if (seen.has(id)) throw new Error('identifiant en double : ' + id);
     seen.add(id);
   }
 }
-const series = src.series.map((s) => ({ key: s.key, name: s.name, chars: s.chars.map(([id, name]) => ({ id, name })) }));
+const series = src.series.map((s) => ({ key: s.key, name: s.name, chars: s.chars.map(([id, name, img]) => (img ? { id, name, img } : { id, name })) }));
 const ids = [...new Set([...series.flatMap((s) => s.chars.map((c) => c.id)), ...src.legacy])];
 const banner = '// GÉNÉRÉ par scripts/avatars-build.mjs depuis data/avatars.json — ne pas modifier à la main.\n';
 const server = banner + `export const AVATAR_SERIES = Object.freeze(${JSON.stringify(series)});\n// Identifiants acceptés par le serveur : catalogue + anciens choix déjà enregistrés\nexport const AVATAR_IDS = Object.freeze(${JSON.stringify(ids)});\n`;
-const client = banner + `window.VA_AVATARS = Object.freeze({ series: ${JSON.stringify(series)}, ids: ${JSON.stringify(ids)} });\n`;
+const client = banner + `window.VA_AVATARS = Object.freeze({ series: ${JSON.stringify(series)}, ids: ${JSON.stringify(ids)}, img: function (id) { for (var i = 0; i < this.series.length; i++) for (var j = 0; j < this.series[i].chars.length; j++) { var c = this.series[i].chars[j]; if (c.id === id && c.img) return 'https://cdn.myanimelist.net/images/characters/' + c.img + '.jpg'; } return ''; } });\n`;
 const out = [['../api/_avatar-data.js', server], ['../js/avatar-data.js', client]];
 let bad = 0;
 for (const [p, text] of out) {
