@@ -111,6 +111,7 @@
       letter-spacing: -0.5px;
       margin-bottom: 3px;
     }
+    .profile-since[hidden] { display: none; }
     .profile-since {
       font-size: 0.74rem;
       color: var(--muted);
@@ -1525,15 +1526,30 @@
       }
     }
 
-    // Date membre
+    // Ancienneté : compte Pi connecté = date réelle de création côté serveur ; invité = ancienneté de CET appareil (libellé distinct)
+    renderSince();
+  }
+  function renderSince() {
+    const sinceEl = el('profileSince');
+    if (!sinceEl) return;
+    const user = window.piAuth && window.piAuth.state === 'signed_in' ? window.piAuth.user : null;
+    if (user) {
+      sinceEl.hidden = !user.firstSeenAt;                               // jamais de date inventée
+      if (user.firstSeenAt) {
+        const days = Math.max(0, Math.floor((Date.now() - user.firstSeenAt) / 86400000));
+        sinceEl.textContent = days === 0 ? "Membre depuis aujourd\'hui" : days === 1 ? 'Membre depuis 1 jour' : ('Membre depuis ' + days + ' jours');
+      }
+      return;
+    }
     const firstVisit = parseInt(localStorage.getItem('VoirAnime_firstVisit') || '0');
     if (!firstVisit) localStorage.setItem('VoirAnime_firstVisit', Date.now().toString());
-    const sinceEl = el('profileSince');
-    if (sinceEl && firstVisit) {
+    sinceEl.hidden = !firstVisit;
+    if (firstVisit) {
       const days = Math.floor((Date.now() - firstVisit) / 86400000);
-      sinceEl.textContent = days === 0 ? "Membre depuis aujourd\'hui" : days === 1 ? 'Membre depuis 1 jour' : ('Membre depuis ' + days + ' jours');
+      sinceEl.textContent = days === 0 ? "Sur cet appareil depuis aujourd\'hui" : days === 1 ? 'Sur cet appareil depuis 1 jour' : ('Sur cet appareil depuis ' + days + ' jours');
     }
   }
+  document.addEventListener('va:auth', renderSince);
 
   /* ── Avatar ── */
   // Personnages anime via Jikan — chargés dynamiquement à l'ouverture du modal
@@ -1645,24 +1661,29 @@
       var id  = opt.dataset.id;
       var img = opt.dataset.img;
       if (!img) return; // image pas encore chargée
-      saveAvatar(id, img);
-      var imgEl   = el('profileAvatarImg');
-      var fallback = el('profileAvatarFallback');
-      if (imgEl)    { imgEl.src = img; imgEl.style.display = 'block'; }
-      if (fallback) fallback.style.display = 'none';
-      // Mettre à jour l'avatar dans toutes les navbars de la page
-      document.querySelectorAll('.nav-avatar-img').forEach(function(ni) {
-        ni.src = img;
-        ni.style.display = 'block';
-      });
-      document.querySelectorAll('.nav-avatar-fallback').forEach(function(nf) {
-        nf.style.display = 'none';
-      });
-      modal.style.display = 'none';
-      showToast('Avatar mis à jour !');
+      function apply() {
+        saveAvatar(id, img);
+        var imgEl   = el('profileAvatarImg');
+        var fallback = el('profileAvatarFallback');
+        if (imgEl)    { imgEl.src = img; imgEl.style.display = 'block'; }
+        if (fallback) fallback.style.display = 'none';
+        // Mettre à jour l'avatar dans toutes les navbars de la page
+        document.querySelectorAll('.nav-avatar-img').forEach(function(ni) {
+          ni.src = img;
+          ni.style.display = 'block';
+        });
+        document.querySelectorAll('.nav-avatar-fallback').forEach(function(nf) {
+          nf.style.display = 'none';
+        });
+        modal.style.display = 'none';
+        showToast('Avatar mis à jour !');
+      }
+      // Compte Pi connecté : l'avatar est celui du compte, enregistré par le serveur (liste fermée) ; rien n'est modifié sans sa confirmation
+      if (window.piAuth && window.piAuth.state === 'signed_in') {
+        window.piAuth.setAvatar(Number(id)).then(function(ok) { if (ok) apply(); else showToast('Avatar non enregistré, réessaie'); });
+      } else apply();
     });
   }
-
   el('avatarModalClose')?.addEventListener('click', () => {
     if (el('avatarModal')) el('avatarModal').style.display = 'none';
   });
@@ -2679,6 +2700,7 @@
   function avmConfirmPhoto() {
     var prevImg = document.getElementById('avmPreviewImg');
     if (!prevImg || !prevImg.src || prevImg.src === window.location.href) return;
+    if (window.piAuth && window.piAuth.state === 'signed_in') { showToast('Photo personnalisée : disponible en mode invité'); avmCancelPhoto(); return; }   // aucune image n'est envoyée au serveur
     var dataUrl = prevImg.src;
     localStorage.setItem('VoirAnime_avatar', JSON.stringify({ id: 'custom', img: dataUrl }));
     var pImg  = document.getElementById('profileAvatarImg');

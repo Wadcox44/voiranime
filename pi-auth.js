@@ -70,9 +70,55 @@
     ]).finally(() => clearTimeout(timer));
   }
 
+
+  /* ── Avatar du compte (B1) ──
+     Le compte connecté a son propre avatar (identifiant d'une liste fermée, enregistré côté serveur). L'avatar de l'invité est mis de côté
+     le temps de la session Pi et rendu à la déconnexion. Rien de l'avatar d'un autre compte ne reste affiché hors connexion. */
+  const AVATAR_IDS = [17,40,246,36828,5,62,3,80,71,30,64495,146156,158219,163921,11,1,350229,430707,282295,96947];
+  const AV_KEY = 'VoirAnime_avatar', AV_GUEST = 'VoirAnime_avatarGuest', AV_CACHE = 'VA_avatarCache';
+  const ls = {
+    get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+    set(k, v) { try { localStorage.setItem(k, v); return true; } catch { return false; } },
+    del(k) { try { localStorage.removeItem(k); } catch {} },
+  };
+  function paintAvatar() {
+    let saved = null; try { saved = JSON.parse(ls.get(AV_KEY) || 'null'); } catch {}
+    const img = saved && typeof saved.img === 'string' ? saved.img : '';
+    document.querySelectorAll('.nav-avatar-img, #profileAvatarImg').forEach((i) => { if (img) { i.src = img; i.style.display = 'block'; } else { i.removeAttribute('src'); i.style.display = 'none'; } });
+    document.querySelectorAll('.nav-avatar-fallback, #profileAvatarFallback').forEach((f) => { f.style.display = img ? 'none' : (f.id === 'profileAvatarFallback' ? 'flex' : ''); });
+  }
+  function useAccountAvatar(id) {
+    if (ls.get(AV_GUEST) === null) ls.set(AV_GUEST, ls.get(AV_KEY) ?? '');          // '' = l'invité n'avait pas d'avatar
+    const valid = Number.isInteger(id) && AVATAR_IDS.includes(id) ? id : null;
+    const gen0 = generation;
+    if (valid === null) { ls.del(AV_KEY); paintAvatar(); return; }
+    let cache = {}; try { cache = JSON.parse(ls.get(AV_CACHE) || '{}') || {}; } catch {}
+    const img = typeof cache[valid] === 'string' ? cache[valid] : '';
+    ls.set(AV_KEY, JSON.stringify({ id: String(valid), img }));
+    paintAvatar();
+    if (!img && window.VA_DATA?.get) {
+      window.VA_DATA.get('/characters/' + valid + '/pictures').then((d) => {
+        const url = d?.data?.[0]?.jpg?.image_url;
+        if (typeof url !== 'string' || !/^https:\/\//.test(url)) return;
+        try { const c = JSON.parse(ls.get(AV_CACHE) || '{}') || {}; c[valid] = url; ls.set(AV_CACHE, JSON.stringify(c)); } catch {}
+        let cur = null; try { cur = JSON.parse(ls.get(AV_KEY) || 'null'); } catch {}
+        if (state === 'signed_in' && gen0 === generation && cur && cur.id === String(valid)) { ls.set(AV_KEY, JSON.stringify({ id: String(valid), img: url })); paintAvatar(); }
+      }).catch(() => {});
+    }
+  }
+  function restoreGuestAvatar() {
+    const g = ls.get(AV_GUEST);
+    if (g === null) return;                                  // rien à rendre : l'avatar courant est celui de l'invité
+    if (g) ls.set(AV_KEY, g); else ls.del(AV_KEY);
+    ls.del(AV_GUEST);
+    paintAvatar();
+  }
+
   function setState(next, nextUser = null) {
     state = next;
     user = nextUser;
+    if (next === 'signed_in') useAccountAvatar(nextUser?.avatarId);
+    else if (next !== 'connecting' && !(next === 'signed_out' && pref.get())) restoreGuestAvatar();   // reconnexion silencieuse en cours : on attend son résultat
     render();
     document.dispatchEvent(new CustomEvent('va:auth', { detail: { state, user } }));
   }
@@ -108,11 +154,13 @@
 
       token = auth.accessToken;
       pref.set(true);
-      setState('signed_in', Object.freeze({ username: data.username }));
+      const since = Number.isFinite(data.firstSeenAt) && data.firstSeenAt > 0 && data.firstSeenAt <= Date.now() + 86400000 ? data.firstSeenAt : null;   // jamais de date inventée
+      const avatarId = Number.isInteger(data.avatarId) && AVATAR_IDS.includes(data.avatarId) ? data.avatarId : null;
+      setState('signed_in', Object.freeze({ username: data.username, firstSeenAt: since, avatarId }));
       return user;
     })().catch(() => {
       // Proposition automatique refusée ou abandonnée : retour discret au mode invité, sans message d'erreur
-      if (mine === generation) { token = null; setState(auto ? 'signed_out' : 'error'); }
+      if (mine === generation) { token = null; setState(auto ? 'signed_out' : 'error'); restoreGuestAvatar(); }
       return null;
     }).finally(() => { if (pending === attempt) pending = null; });
 
@@ -135,6 +183,18 @@
     connect,
     logout() { offered.set(); pref.set(false); disconnect(); },   // déconnexion volontaire : plus jamais de proposition automatique
     isInPiBrowser: () => isPiBrowser,
+    avatarIds: Object.freeze(AVATAR_IDS.slice()),
+    // Enregistre l'avatar du compte connecté (liste fermée) ; résout true seulement si le serveur a confirmé
+    async setAvatar(id) {
+      if (state !== 'signed_in' || pending || !(id === null || (Number.isInteger(id) && AVATAR_IDS.includes(id)))) return false;
+      const gen = generation;          // session au moment du clic : une réponse tardive ne touche jamais une autre session
+      try {
+        const res = await this.authFetch('/api/account', { method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'setAvatar', id }) });
+        if (!res.ok || state !== 'signed_in' || gen !== generation) return false;   // déconnexion/reconnexion entre-temps : rien n'est appliqué ici
+        user = Object.freeze({ ...user, avatarId: id });
+        return true;
+      } catch { return false; }
+    },
 
     // Requête API authentifiée ; échoue sans connexion vérifiée
     async authFetch(path, options = {}) {

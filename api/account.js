@@ -8,6 +8,7 @@ import { requirePiUser } from './_auth.js';
 import { applyCors } from './_http.js';
 import { checkRateLimit } from './_rateLimit.js';
 import { parseRequest, handleLibrary } from './_library.js';
+import { parseProfileRequest, handleProfile, cleanAvatarId } from './_profile.js';
 
 const SEEN_INTERVAL_MS = 12 * 3600 * 1000;  // au plus une mise à jour de lastSeenAt par période
 const WINDOW_MS = 60 * 1000;
@@ -47,7 +48,7 @@ export default async function handler(req, res) {
   try { body = req.body; } catch { return res.status(400).json({ error: 'BAD_REQUEST' }); }
   let request = null;
   if (!emptyBody(body)) {
-    request = parseRequest(body);
+    request = parseRequest(body) || parseProfileRequest(body);
     if (!request) return res.status(400).json({ error: 'BAD_REQUEST' });
   }
   const ip = clientIp(req);
@@ -63,7 +64,9 @@ export default async function handler(req, res) {
   if (request) {
     if (tooMany(`uid:${me.uid}`, MAX_LIBRARY)) return res.status(429).json({ error: 'TOO_MANY_REQUESTS' });
     try {
-      const result = await handleLibrary(getFirestore(), me.uid, request);
+      const result = request.action === 'setAvatar'
+        ? await handleProfile(getFirestore(), me.uid, request)
+        : await handleLibrary(getFirestore(), me.uid, request);
       return res.status(result.status).json(result.body);
     } catch {
       console.error('[account] Bibliothèque indisponible');
@@ -71,6 +74,7 @@ export default async function handler(req, res) {
     }
   }
 
+  let data = null;
   try {
     const db = getFirestore();
     const ref = db.collection('users').doc(me.uid);
@@ -99,11 +103,19 @@ export default async function handler(req, res) {
           tx.update(ref, { piUsername: me.username, lastSeenAt: FieldValue.serverTimestamp() });
         }
       });
+      doc = await ref.get();   // valeurs réelles après création / mise à jour
     }
+    data = doc.exists ? doc.data() : null;
   } catch {
     console.error('[account] Base de données indisponible');
     return res.status(503).json({ error: 'ACCOUNT_UNAVAILABLE' });
   }
 
-  return res.status(200).json({ username: me.username });
+  // firstSeenAt : date réelle de création du compte (serveur), jamais inventée ; avatarId : liste fermée uniquement
+  const first = data?.firstSeenAt?.toMillis?.();
+  return res.status(200).json({
+    username: me.username,
+    firstSeenAt: Number.isFinite(first) ? first : null,
+    avatarId: cleanAvatarId(data?.avatarId),
+  });
 }

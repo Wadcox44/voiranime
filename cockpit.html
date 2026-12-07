@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/><meta name="robots" content="noindex,nofollow"/>
+<script src="js/env.js"></script>
+<title>VoirAnime — Cockpit</title>
+<style>*{box-sizing:border-box}body{margin:0;background:#0b1220;color:#e2e8f0;font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:640px;margin:auto;padding:24px 18px 60px}h1{font-size:1.4rem;margin:.2em 0}.box{border:1px solid #334155;border-radius:14px;background:#111b2d;padding:16px 18px;margin:16px 0}.warn{border-color:#f59e0b}
+input[type=text]{width:100%;min-height:46px;padding:10px 12px;border-radius:10px;border:1px solid #475569;background:#0b1220;color:#e2e8f0;font:inherit}
+button{min-height:46px;padding:10px 18px;border:0;border-radius:10px;background:#0e7490;color:#fff;font:700 1rem inherit;cursor:pointer;margin-top:10px}button.danger{background:#be123c}button:disabled{opacity:.45;cursor:not-allowed}
+label{display:flex;gap:10px;align-items:flex-start;margin:12px 0}input[type=checkbox]{width:22px;height:22px;flex:none;margin-top:2px}
+#msg{font-weight:700}.err{color:#f87171}.ok{color:#34d399}ul{padding-left:20px}a{color:#67e8f9}</style></head>
+<body><main>
+<a href="index.html">← VoirAnime</a>
+<h1>Cockpit — remise à zéro d'un compte de test</h1>
+<p>Réservé aux administrateurs Pi déclarés côté serveur. Efface <b>uniquement</b> favoris, statuts, notes et historique d'un compte de la liste de test. Compte, ancienneté, avatar, dons et abonnement ne sont jamais modifiés.</p>
+<div class="box" id="auth"></div>
+<div class="box" id="step1" hidden>
+  <label for="pseudo"><b>Pseudo du compte de test</b></label>
+  <input type="text" id="pseudo" maxlength="64" autocomplete="off" autocapitalize="off" spellcheck="false"/>
+  <button id="prep" type="button">1. Aperçu</button>
+</div>
+<div class="box warn" id="step2" hidden>
+  <p><b id="who"></b></p><ul id="counts"></ul>
+  <p>Fermez toutes les sessions de ce compte avant de confirmer. Le code expire dans <span id="ttl"></span> s.</p>
+  <label><input type="checkbox" id="chk"/><span>Je confirme la remise à zéro de ce compte. Action irréversible depuis cette page (une copie de sécurité est conservée côté serveur).</span></label>
+  <button id="apply" type="button" class="danger" disabled>2. Remettre à zéro</button>
+</div>
+<p id="msg" role="status"></p>
+</main>
+<script src="pi-auth.js"></script>
+<script>
+(function () {
+  var E = { NOT_ALLOWED: 'Accès refusé (administrateur, interrupteur ou liste de test).', NOT_RESETTABLE: 'Ce compte n\'est pas dans la liste de test.', TARGET_NOT_FOUND: 'Aucun compte avec ce pseudo.',
+    TARGET_AMBIGUOUS: 'Pseudo ambigu : plusieurs comptes.', NO_LIBRARY: 'Aucune bibliothèque à remettre à zéro.', LIBRARY_UNREADABLE: 'Bibliothèque illisible : rien n\'a été modifié.',
+    CODE_EXPIRED: 'Code expiré ou déjà utilisé : refaire l\'aperçu.', CODE_INVALID: 'Code invalide : refaire l\'aperçu.', TARGET_CHANGED: 'Le compte a changé : refaire l\'aperçu.',
+    LIBRARY_CHANGED: 'La bibliothèque a été modifiée depuis l\'aperçu : rien n\'a été écrit, refaire l\'aperçu.', TOO_MANY_REQUESTS: 'Trop de demandes : réessayer plus tard.',
+    UNAUTHORIZED: 'Session Pi refusée : se reconnecter.', CONFIRMATION_REQUIRED: 'Confirmation requise.', COCKPIT_UNAVAILABLE: 'Service indisponible : rien n\'a été modifié (vérifier l\'état avant de recommencer).' };
+  function $(i) { return document.getElementById(i); }
+  var code = null, pseudo = null, timer = null;
+  function say(t, cls) { var m = $('msg'); m.textContent = t || ''; m.className = cls || ''; }
+  function reset2() { code = null; pseudo = null; clearInterval(timer); $('step2').hidden = true; $('chk').checked = false; $('apply').disabled = true; }
+  function paint() {
+    var ok = window.piAuth && window.piAuth.state === 'signed_in';
+    $('step1').hidden = !ok; if (!ok) reset2();
+    var a = $('auth'); a.textContent = '';
+    if (ok) { a.textContent = 'Connecté : @' + window.piAuth.user.username; return; }
+    var b = document.createElement('button'); b.type = 'button'; b.textContent = 'Se connecter avec Pi'; b.onclick = function () { window.piAuth.connect(); };
+    a.append(window.piAuth && window.piAuth.isInPiBrowser() ? 'Connexion Pi requise. ' : 'Ouvrir cette page dans Pi Browser. ', b);
+  }
+  async function post(body) {
+    try {
+      var r = await window.piAuth.authFetch('/api/admin', { method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      var j = {}; try { j = await r.json(); } catch (e) {}
+      return { status: r.status, body: j };
+    } catch (e) { return { status: 0, body: { error: 'COCKPIT_UNAVAILABLE' } }; }
+  }
+  $('prep').onclick = async function () {
+    reset2(); say('');
+    var p = $('pseudo').value.trim(); if (!/^[A-Za-z0-9_.\- ]{1,64}$/.test(p)) return say('Pseudo invalide.', 'err');
+    $('prep').disabled = true; var r = await post({ action: 'cockpit_reset_prepare', pseudo: p }); $('prep').disabled = false;
+    if (r.status !== 200) return say(E[r.body.error] || 'Erreur ' + r.status, 'err');
+    code = r.body.code; pseudo = p; var c = r.body.counts;
+    $('who').textContent = 'Compte : ' + p; var ul = $('counts'); ul.textContent = '';
+    [['Animés', c.animes], ['Favoris', c.favs], ['Statuts', c.statuts], ['Notes', c.notes], ['Visites', c.visites]].forEach(function (x) { var li = document.createElement('li'); li.textContent = x[0] + ' : ' + x[1]; ul.append(li); });
+    var left = r.body.expiresInSec; $('ttl').textContent = left; timer = setInterval(function () { left--; $('ttl').textContent = Math.max(left, 0); if (left <= 0) { reset2(); say('Code expiré : refaire l\'aperçu.', 'err'); } }, 1000);
+    $('step2').hidden = false;
+  };
+  $('chk').onchange = function () { $('apply').disabled = !$('chk').checked || !code; };
+  $('apply').onclick = async function () {
+    if (!$('chk').checked || !code) return;
+    var c = code, p = pseudo; $('apply').disabled = true; code = null;       // un seul envoi par code
+    var r = await post({ action: 'cockpit_reset_apply', pseudo: p, confirm: 'REMETTRE_A_ZERO', code: c });
+    reset2();
+    if (r.status === 200 && r.body.ok) say('Terminé : bibliothèque de ' + p + ' remise à zéro (avant : ' + r.body.before.favs + ' favoris, ' + r.body.before.statuts + ' statuts, ' + r.body.before.notes + ' notes, ' + r.body.before.visites + ' visites).', 'ok');
+    else say(E[r.body.error] || 'Erreur ' + r.status, 'err');
+  };
+  document.addEventListener('va:auth', paint);
+  window.addEventListener('load', function () { setTimeout(paint, 300); });
+})();
+</script>
+</body></html>
