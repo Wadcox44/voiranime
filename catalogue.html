@@ -221,7 +221,7 @@
     }
     .cat-sort-label { font-size: 0.72rem; color: var(--muted); }
 
-    /* Grille catalogue — 3 colonnes fixes sur desktop */
+    /* Grille catalogue — responsive : le nombre de colonnes suit la largeur disponible (Vercel et PiNet) */
     .cat-grid-wrap {
       max-width: 1600px;
       margin: 0 auto;
@@ -233,6 +233,15 @@
       gap: 14px;
       min-height: unset;
     }
+    /* Bureau : le conteneur occupait ~500 px (rétréci par son parent) → 3 cartes de 158 px.
+       Il prend désormais toute la largeur ; 4 / 6 / 8 colonnes (24 cartes par page : lignes toujours complètes). Mobile inchangé. */
+    @media (min-width: 769px) {
+      .cat-grid-wrap { width: 100%; box-sizing: border-box; }
+      .cat-grid { grid-template-columns: repeat(4, 1fr); }
+      .cat-grid .anime-card { width: 100%; }
+    }
+    @media (min-width: 1100px) { .cat-grid { grid-template-columns: repeat(6, 1fr); } }
+    @media (min-width: 1500px) { .cat-grid { grid-template-columns: repeat(8, 1fr); } }
 
     /* Loader grille */
     .cat-loader {
@@ -374,7 +383,7 @@
     <li><a href="catalogue.html" class="nav-link">Catalogue</a></li>
     <li><a href="duel.html" class="nav-link">⚔ Duels</a></li>
     <li><a href="news.html" class="nav-link">📰 News</a></li>
-    <li><a href="soutenir.html" class="nav-link nav-link-support">💜 Support</a></li>
+    <li><a href="soutenir.html" class="nav-link nav-link-support" data-i18n="nav.support">💜 Faire un don</a></li>
   </ul>
 </nav>
   

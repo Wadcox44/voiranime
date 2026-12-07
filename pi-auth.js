@@ -6,6 +6,7 @@
   if (window.piAuth) return;
 
   const PREF = 'va_pi_connected';
+  const OFFERED = 'va_pi_offered';  // la proposition automatique n'est faite qu'une seule fois par navigateur
   const SDK_URL = 'https://sdk.minepi.com/pi-sdk.js';
   const SILENT_TIMEOUT = 20000;   // reprise automatique
   const CLICK_TIMEOUT = 120000;   // laisse le temps de lire la demande d'autorisation
@@ -27,7 +28,16 @@
 
   const pref = {
     get() { try { return localStorage.getItem(PREF) === '1'; } catch { return false; } },
-    set(on) { try { on ? localStorage.setItem(PREF, '1') : localStorage.removeItem(PREF); } catch {} },
+    set(on) {
+      try {
+        if (on) { localStorage.setItem(PREF, '1'); localStorage.setItem(OFFERED, '1'); }
+        else localStorage.removeItem(PREF);
+      } catch {}
+    },
+  };
+  const offered = {
+    get() { try { return localStorage.getItem(OFFERED) === '1'; } catch { return true; } },  // stockage indisponible : jamais de proposition
+    set() { try { localStorage.setItem(OFFERED, '1'); } catch {} },
   };
 
   const text = (key, fallback) => {
@@ -68,7 +78,7 @@
   }
 
   // Une seule tentative à la fois ; résout avec { username } ou null
-  function connect({ silent = false } = {}) {
+  function connect({ silent = false, auto = false } = {}) {
     if (!available) return Promise.resolve(null);
     if (state === 'signed_in') return Promise.resolve(user);
     if (pending) return pending;
@@ -101,7 +111,8 @@
       setState('signed_in', Object.freeze({ username: data.username }));
       return user;
     })().catch(() => {
-      if (mine === generation) { token = null; setState('error'); }
+      // Proposition automatique refusée ou abandonnée : retour discret au mode invité, sans message d'erreur
+      if (mine === generation) { token = null; setState(auto ? 'signed_out' : 'error'); }
       return null;
     }).finally(() => { if (pending === attempt) pending = null; });
 
@@ -122,7 +133,7 @@
     get state() { return state; },
     getUser: () => user,          // identité vérifiée par le serveur uniquement (pas d'uid côté navigateur)
     connect,
-    logout() { pref.set(false); disconnect(); },
+    logout() { offered.set(); pref.set(false); disconnect(); },   // déconnexion volontaire : plus jamais de proposition automatique
     isInPiBrowser: () => isPiBrowser,
 
     // Requête API authentifiée ; échoue sans connexion vérifiée
@@ -211,7 +222,13 @@
   }
 
   function resume() {
-    if (available && pref.get()) connect({ silent: true });
+    if (available && pref.get()) return void connect({ silent: true });
+    // Première visite dans Pi Browser uniquement (jamais Chrome ni le cadre Sandbox) : proposer la connexion une seule fois.
+    // Un refus, un abandon ou une déconnexion volontaire sont mémorisés ; le bouton « Se connecter avec Pi » reste disponible.
+    if (available && isPiBrowser && state === 'signed_out' && !offered.get()) {
+      offered.set();
+      setTimeout(() => { if (state === 'signed_out') connect({ auto: true }); }, 1200);
+    }
   }
 
   function start() {

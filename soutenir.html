@@ -119,11 +119,14 @@
       padding:15px 32px;border-radius:14px;border:none;cursor:pointer;width:100%;
       transition:transform 0.2s var(--ease-spring),box-shadow 0.2s;
       box-shadow:0 4px 24px rgba(249,115,22,0.4);
-      animation:support-glow 2.6s ease-in-out infinite;
     }
+    /* Halo lumineux léger : seulement lorsque les dons sont réellement ouverts (le serveur retire va-no-donations) et le bouton actif */
+    html:not(.va-no-donations) .support-btn-main:not(:disabled){animation:support-glow 3.2s ease-in-out infinite}
+    html:not(.va-no-donations) .support-btn-main:not(:disabled):hover{animation:none}
+    @media (prefers-reduced-motion: reduce){ .support-btn-main, html:not(.va-no-donations) .support-btn-main:not(:disabled){animation:none !important} }
     .support-btn-main:hover{transform:translateY(-2px);box-shadow:0 8px 36px rgba(249,115,22,0.6);animation:none}
     .support-btn-main:disabled{opacity:0.6;animation:none;cursor:not-allowed}
-    @keyframes support-glow{0%,100%{box-shadow:0 4px 24px rgba(249,115,22,0.4)}50%{box-shadow:0 4px 32px rgba(249,115,22,0.7),0 0 0 5px rgba(249,115,22,0.1)}}
+    @keyframes support-glow{0%,100%{box-shadow:0 4px 22px rgba(249,115,22,0.35)}50%{box-shadow:0 4px 28px rgba(249,115,22,0.55),0 0 0 4px rgba(249,115,22,0.08)}}
     .support-btn-note{text-align:center;font-size:0.72rem;color:var(--muted)}
     .support-btn-note[data-i18n="don.note"]{color:var(--text2)}
 
@@ -196,7 +199,7 @@
     <li><a href="catalogue.html" class="nav-link" data-i18n="nav.catalogue">Catalogue</a></li>
     <li><a href="duel.html"      class="nav-link" data-i18n="nav.duels">⚔ Duels</a></li>
     <li><a href="news.html"      class="nav-link">📰 News</a></li>
-    <li><a href="soutenir.html"  class="nav-link nav-link-support" data-i18n="nav.support">💜 Support</a></li>
+    <li><a href="soutenir.html" class="nav-link nav-link-support" data-i18n="nav.support">💜 Faire un don</a></li>
   </ul>
 </nav>
 
@@ -219,8 +222,8 @@
 
   <div class="va-beta-info va-donations-off">
     <p data-i18n="support.unavailable">Les dons sont temporairement indisponibles. Aucun paiement n'est demandé.</p>
-    <p data-i18n="contact.intro">Une question, un bug ou une suggestion ? Écris-nous par e-mail :</p>
-    <a href="mailto:voiranime.admin@gmail.com">voiranime.admin@gmail.com</a>
+    <p data-i18n="support.contact_intro">Une question, un bug ou une suggestion ?</p>
+    <a href="contact.html" data-i18n="support.contact_link">Écris-nous via le formulaire de contact</a>
   </div>
 
   <!-- ── CARD DON ── -->
