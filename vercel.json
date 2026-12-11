@@ -17,5 +17,16 @@
       "source": "/validation-key.txt",
       "destination": "/validation-key.main.txt"
     }
+  ],
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        }
+      ]
+    }
   ]
 }
