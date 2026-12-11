@@ -34,6 +34,9 @@ let flag = { at: 0, ttl: 0, enabled: false, cap: DEFAULT_DAILY_CAP };
 let flagPending = null;                 // un seul rafraîchissement de configuration à la fois par instance
 const lots = new Map();                 // `${jour}_${fragment}` -> { remaining } (réservation en cours)
 const full = new Map();                 // `${jour}_${fragment}` -> true (part épuisée, valable jusqu'au prochain rafraîchissement)
+const failUntil = new Map();            // `${jour}_${fragment}` -> instant de réessai après un ÉCHEC de réservation (≠ part pleine)
+const FAIL_RETRY_MS = 30000;
+let gen = 0;                             // génération de configuration : une réservation lancée avant un changement ne crédite plus rien
 const reserving = new Map();            // `${jour}_${fragment}` -> promesse de réservation en cours
 
 const day = (d = new Date(Date.now())) => d.toISOString().slice(0, 10);
@@ -124,15 +127,15 @@ async function settings(db) {
       const cap = Number.isInteger(c.dailyCap) && c.dailyCap >= 0 && c.dailyCap <= 15000 ? c.dailyCap : DEFAULT_DAILY_CAP;
       next = { at: Date.now(), ttl: CONFIG_TTL_MS, enabled: c.enabled === true, cap };
     } catch { next = { at: Date.now(), ttl: CONFIG_ERROR_TTL_MS, enabled: false, cap: flag.cap }; }
-    if (!next.enabled || next.cap !== flag.cap) lots.clear();
-    full.clear();                                           // la part ou le plafond a pu changer
+    if (!next.enabled || next.cap !== flag.cap) { lots.clear(); gen++; }
+    full.clear(); failUntil.clear();                                           // la part ou le plafond a pu changer
     flag = next;
     return flag;
   })().finally(() => { flagPending = null; });
   return flagPending;
 }
 
-// Réserve un lot sur le fragment (transaction atomique : lire _n, écrire _n + lot) ; 0 = plafond atteint ou écriture impossible
+// Réserve un lot sur le fragment (transaction atomique : lire _n, écrire _n + lot) ; renvoie le lot accordé, 0 = plafond atteint, -1 = ÉCHEC (panne/contention : on réessaiera, ce n'est pas « plein »)
 async function reserveLot(db, key, ref, share) {
   try {
     return await db.runTransaction(async (tx) => {
@@ -143,21 +146,29 @@ async function reserveLot(db, key, ref, share) {
       tx.set(ref, { _n: FieldValue.increment(grant) }, { merge: true });
       return grant;
     }, { maxAttempts: 2 });
-  } catch { return 0; }
+  } catch { return -1; }
 }
 
 // Une unité du plafond pour cet événement ? Lot local d'abord ; sinon un seul appel de réservation par fragment à la fois
 // (la réservation crédite le lot UNE fois ; les requêtes simultanées l'attendent puis se servent dans le lot)
 async function takeUnit(db, d, shard, share) {
   const key = `${d}_${shard}`;
+  const g1 = gen;
   for (let attempt = 0; attempt < 3; attempt++) {
+    if (g1 !== gen) return false;                                     // configuration changée (fermeture, plafond) pendant l'attente : on n'écrit pas
     if (share <= 0 || full.get(key)) return false;
+    if ((failUntil.get(key) || 0) > Date.now()) return false;          // échec récent : refus silencieux (fail-closed) sans nouvelle lecture
     const lot = lots.get(key);
     if (lot && lot.remaining > 0) { lot.remaining -= 1; return true; }
     let p = reserving.get(key);
     if (!p) {
+      const g0 = gen;
       p = reserveLot(db, key, db.collection('stats_daily').doc(key), share).then((grant) => {
-        if (grant > 0) lots.set(key, { remaining: (lots.get(key)?.remaining || 0) + grant }); else full.set(key, true);
+        if (g0 !== gen) return;                                     // configuration changée entre-temps : unités perdues (conservateur), jamais re-créditées
+        if (grant > 0) { for (const k of [...lots.keys()]) if (!k.startsWith(d)) lots.delete(k); for (const k of [...full.keys()]) if (!k.startsWith(d)) full.delete(k);
+          lots.set(key, { remaining: (lots.get(key)?.remaining || 0) + grant }); }
+        else if (grant === 0) full.set(key, true);
+        else failUntil.set(key, Date.now() + FAIL_RETRY_MS);
       }).finally(() => reserving.delete(key));
       reserving.set(key, p);
     }
@@ -186,3 +197,6 @@ export async function recordHit(req, res) {
   }
   return res.status(204).end();
 }
+
+// Test uniquement : clés mémorisées par cette instance (aucune donnée, aucun secret) — vérifie la purge des anciennes dates
+export function __state() { return { keys: [...lots.keys(), ...full.keys(), ...failUntil.keys()] }; }
