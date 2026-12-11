@@ -8,3 +8,14 @@
 
 # Ancien formulaire (Formspree) non utilisé : conservé dans Git, non publié
 /contact-modal.html
+
+# M28 : outils, scripts, tests et documents internes : conservés dans Git, jamais publiés
+/outils
+/scripts
+/test
+/audit-project.mjs
+/check-i18n-migration.js
+/check-i18n.mjs
+/README.md
+/firestore.indexes.json
+/.env.example
