@@ -5,16 +5,22 @@
 //  - aucun identifiant de visiteur, aucune adresse IP, aucun user-agent, aucun cookie n'est stocké ;
 //  - seuls des COMPTEURS sont incrémentés dans stats_daily/{AAAA-MM-JJ}_{0..2} (3 fragments contre la contention) ;
 //  - le navigateur indique seulement s'il s'agit de sa première visite du jour / de la semaine / du mois (drapeaux) ;
-//  - 1 lecture + 1 écriture par événement (transaction sur un seul document : réservation atomique du plafond quotidien) ; l'interrupteur config/analytics est mémorisé 5 min par instance ;
+//  - 1 écriture par événement + 1 lecture et 1 écriture par lot de 50 (réservation atomique du plafond) ; configuration mémorisée 5 min par instance ;
 //  - limite par IP en mémoire (l'IP n'est jamais conservée au-delà de la minute, ni écrite) ; échec = silence, jamais d'erreur visible.
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 
 const SHARDS = 3;
 // Plafond quotidien d'événements (M28) : Firestore Spark limite les écritures à 20 000 par jour pour TOUT le site ;
 // un envoi anonyme ne doit jamais pouvoir les épuiser. Modifiable via config/analytics { dailyCap }.
-// Plafond STRICT : chaque fragment du jour a sa part (cap / 3) et la vérifie dans la MÊME transaction que l'écriture
-// (lecture du compteur _n + écriture : atomique, aucune concurrence ni cache périmé ne peut le dépasser).
+// Plafond STRICT des ÉCRITURES D'ÉVÉNEMENTS : chaque fragment du jour a sa part (cap / 3). Une instance RÉSERVE un lot borné
+// (LOT événements) par transaction atomique sur le compteur _n du fragment, puis le consomme en mémoire : la somme des lots
+// réservés ne dépasse jamais la part (un lot non consommé est perdu : le plafond ne peut qu'être sous-utilisé, jamais dépassé).
+// Lectures : 1 par lot (et non par événement) ; un fragment complet est mémorisé « plein » en mémoire jusqu'au prochain
+// rafraîchissement de la configuration : les événements refusés ne lisent plus Firestore. Les lectures ne sont PAS plafonnées
+// globalement (voir 27-securite-claude.md) : limites résiduelles documentées.
 const DEFAULT_DAILY_CAP = 8000;
+const LOT = 50;
+const CONFIG_TTL_MS = 300000, CONFIG_ERROR_TTL_MS = 60000;
 const PAGES = new Set(['index', 'catalogue', 'anime', 'news', 'favorites', 'history', 'ratings', 'profile', 'soutenir', 'contact', 'engagement', 'visited', 'watching', 'duel']);
 const SOURCES = new Set(['pinet', 'pibrowser', 'web']);
 const PLATFORMS = new Set(['crunchyroll', 'netflix', 'adn']);
@@ -24,9 +30,13 @@ const PER_IP_PER_MIN = 40;
 const GLOBAL_PER_MIN = 600;           // plafond d'écritures par instance et par minute (protège le quota gratuit)
 const hits = new Map();
 let globalWin = { start: 0, n: 0 };
-let flag = { at: 0, enabled: false, cap: DEFAULT_DAILY_CAP };
+let flag = { at: 0, ttl: 0, enabled: false, cap: DEFAULT_DAILY_CAP };
+let flagPending = null;                 // un seul rafraîchissement de configuration à la fois par instance
+const lots = new Map();                 // `${jour}_${fragment}` -> { remaining } (réservation en cours)
+const full = new Map();                 // `${jour}_${fragment}` -> true (part épuisée, valable jusqu'au prochain rafraîchissement)
+const reserving = new Map();            // `${jour}_${fragment}` -> promesse de réservation en cours
 
-const day = (d = new Date()) => d.toISOString().slice(0, 10);
+const day = (d = new Date(Date.now())) => d.toISOString().slice(0, 10);
 
 function limited(req) {
   const now = Date.now();
@@ -100,31 +110,60 @@ function nest(inc) {
 }
 
 // Ouverture : FERMÉE partout (production comme développement) tant que config/analytics { enabled: true } n'existe pas.
-// Document illisible = valeur précédente ; au démarrage, valeur précédente = fermé.
+// Erreur de lecture = FERMÉ (réessai au bout de 60 s, jamais de valeur périmée reconduite). Rafraîchissements non concurrents.
+// Un changement de plafond ou de fermeture invalide les réservations et les fragments « pleins » de cette instance.
 async function settings(db) {
   const now = Date.now();
-  if (now - flag.at < 300000) return flag;
-  flag = { ...flag, at: now };
-  try {
-    const d = await db.collection('config').doc('analytics').get();
-    const c = d.exists ? d.data() : {};
-    const cap = Number.isInteger(c.dailyCap) && c.dailyCap >= 0 && c.dailyCap <= 15000 ? c.dailyCap : DEFAULT_DAILY_CAP;
-    flag = { at: now, enabled: c.enabled === true, cap };
-  } catch { /* conserve la valeur précédente (fermé au démarrage) */ }
-  return flag;
+  if (now - flag.at < flag.ttl) return flag;
+  if (flagPending) return flagPending;
+  flagPending = (async () => {
+    let next;
+    try {
+      const d = await db.collection('config').doc('analytics').get();
+      const c = d.exists ? d.data() : {};
+      const cap = Number.isInteger(c.dailyCap) && c.dailyCap >= 0 && c.dailyCap <= 15000 ? c.dailyCap : DEFAULT_DAILY_CAP;
+      next = { at: Date.now(), ttl: CONFIG_TTL_MS, enabled: c.enabled === true, cap };
+    } catch { next = { at: Date.now(), ttl: CONFIG_ERROR_TTL_MS, enabled: false, cap: flag.cap }; }
+    if (!next.enabled || next.cap !== flag.cap) lots.clear();
+    full.clear();                                           // la part ou le plafond a pu changer
+    flag = next;
+    return flag;
+  })().finally(() => { flagPending = null; });
+  return flagPending;
 }
 
-// Écriture avec réservation atomique d'une unité du plafond du fragment ; false = plafond atteint ou écriture impossible (fail-closed)
-async function writeWithinCap(db, ref, data, share) {
+// Réserve un lot sur le fragment (transaction atomique : lire _n, écrire _n + lot) ; 0 = plafond atteint ou écriture impossible
+async function reserveLot(db, key, ref, share) {
   try {
     return await db.runTransaction(async (tx) => {
       const snap = await tx.get(ref);
       const n = snap.exists && Number.isFinite(snap.data()._n) ? snap.data()._n : 0;
-      if (n >= share) return false;
-      tx.set(ref, { ...data, _n: FieldValue.increment(1) }, { merge: true });
-      return true;
+      const grant = Math.min(LOT, share - n);
+      if (grant <= 0) return 0;
+      tx.set(ref, { _n: FieldValue.increment(grant) }, { merge: true });
+      return grant;
     }, { maxAttempts: 2 });
-  } catch { return false; }
+  } catch { return 0; }
+}
+
+// Une unité du plafond pour cet événement ? Lot local d'abord ; sinon un seul appel de réservation par fragment à la fois
+// (la réservation crédite le lot UNE fois ; les requêtes simultanées l'attendent puis se servent dans le lot)
+async function takeUnit(db, d, shard, share) {
+  const key = `${d}_${shard}`;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (share <= 0 || full.get(key)) return false;
+    const lot = lots.get(key);
+    if (lot && lot.remaining > 0) { lot.remaining -= 1; return true; }
+    let p = reserving.get(key);
+    if (!p) {
+      p = reserveLot(db, key, db.collection('stats_daily').doc(key), share).then((grant) => {
+        if (grant > 0) lots.set(key, { remaining: (lots.get(key)?.remaining || 0) + grant }); else full.set(key, true);
+      }).finally(() => reserving.delete(key));
+      reserving.set(key, p);
+    }
+    await p;
+  }
+  return false;
 }
 
 export async function recordHit(req, res) {
@@ -138,8 +177,9 @@ export async function recordHit(req, res) {
     const db = getFirestore();
     const cfg = await settings(db);
     if (!cfg.enabled) return res.status(204).end();
-    const shard = Math.floor(Math.random() * SHARDS);
-    await writeWithinCap(db, db.collection('stats_daily').doc(`${day()}_${shard}`), nest(inc), Math.floor(cfg.cap / SHARDS));
+    const shard = Math.floor(Math.random() * SHARDS), d = day();
+    if (!(await takeUnit(db, d, shard, Math.floor(cfg.cap / SHARDS)))) return res.status(204).end();
+    await db.collection('stats_daily').doc(`${d}_${shard}`).set(nest(inc), { merge: true });
   } catch (e) {
     console.error('[audience]', e?.code || 'error');   // jamais de détail ni de contenu de l'événement
     return res.status(204).end();                         // la mesure ne doit jamais gêner la navigation
