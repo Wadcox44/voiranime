@@ -168,8 +168,12 @@ async function readOnly(req, res, action, me, body) {
         for (const g of GROUPS) if (x[g] && typeof x[g] === 'object') for (const [k, v] of Object.entries(x[g])) add(groups[g], k, v);
       }
       const ended = num(sums.sessions_ended);
+      // État EFFECTIF de la collecte, lu dans la configuration (et non déduit de la présence de données) : fermée tant que enabled !== true
+      let collection = { enabled: null, dailyCap: null };
+      try { const c = (await db.collection('config').doc('analytics').get()); const v = c.exists ? c.data() : {};
+        collection = { enabled: v.enabled === true, dailyCap: Number.isInteger(v.dailyCap) && v.dailyCap >= 0 && v.dailyCap <= 15000 ? v.dailyCap : 8000 }; } catch { /* état inconnu */ }
       return {
-        collecting: docs > 0, since: cfg.since,
+        collecting: docs > 0, collection, since: cfg.since,
         series: list.map((d) => ({ day: d, visits: num(per.get(d).visits), dau: num(per.get(d).dau), logins: num(per.get(d).login) })),
         totals: { visits: num(sums.visits), dau: num(sums.dau), dauNew: num(sums.dau_new), dauReturning: num(sums.dau_ret), logins: num(sums.login), searches: num(sums.searches),
           avgDurationSec: ended ? Math.round(num(sums.dur_sum) / ended) : null, pagesPerSession: ended ? Math.round((num(sums.pv) / ended) * 10) / 10 : null, bounceRate: ended ? Math.round((num(sums.bounce) / ended) * 100) : null },

@@ -127,7 +127,7 @@ svg.spark{width:100%;height:70px;display:block}details{margin-top:10px}summary{c
       var T = U.totals; kpi(ku, 'Visites', T.visits); kpi(ku, 'Visiteurs / jour (cumul)', T.dau); kpi(ku, 'Dont nouveaux', T.dauNew); kpi(ku, 'Dont fidèles', T.dauReturning);
       kpi(ku, 'Durée moyenne (s)', T.avgDurationSec); kpi(ku, 'Pages / visite', T.pagesPerSession); kpi(ku, 'Rebond (%)', T.bounceRate); kpi(ku, 'Recherches', T.searches);
       paintSpark(U.series);
-      $('audnote').textContent = (U.collecting ? 'Période : ' + d.days + ' jours' : NONE + ' sur ' + d.days + ' jours') + (U.since ? ' · depuis la date de référence ' + U.since : '');
+      $('audnote').textContent = (U.collecting ? 'Période : ' + d.days + ' jours' : NONE + ' sur ' + d.days + ' jours') + (U.since ? ' · depuis la date de référence ' + U.since : '') + ' · Collecte : ' + (U.collection && U.collection.enabled === true ? 'ouverte (plafond ' + U.collection.dailyCap + ' événements/jour)' : U.collection && U.collection.enabled === false ? 'fermée' : 'état inconnu');
       table('t-views', U.topViews, NONE, titles); table('t-favs', U.topFavorites, NONE, titles);
       table('t-search', U.topSearches.map(function (x) { return { key: x.key, label: x.key.replace(/_/g, ' '), n: x.n }; }));
       table('t-src', U.sources.map(function (x) { return { key: x.key, label: 'Source : ' + x.key, n: x.n }; })); table('t-landing', U.landing.map(function (x) { return { key: x.key, label: 'Entrée : ' + x.key, n: x.n }; }));
