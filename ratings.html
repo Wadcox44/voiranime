@@ -356,7 +356,7 @@
           <img src="${window.VASafe.img(info.img)}" alt="${window.VASafe.esc(info.title||'Anime #'+id)}"
                onerror="this.src='https://placehold.co/130x195/0f0e1a/555?text=?'"
                class="subpage-card-img"/>
-          <div class="subpage-rating-badge">${note}/10</div>
+          <div class="subpage-rating-badge">${Number(note) || 0}/10</div>
         </div>
         <div class="subpage-card-body">
           <div class="subpage-card-title">${window.VASafe.esc(info.title||'Anime #'+id)}</div>
