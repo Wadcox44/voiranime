@@ -1003,7 +1003,10 @@
     .profile-avatar-wrap, .profile-avatar-img, .profile-avatar-fallback { width: clamp(80px, 13vh, 112px); height: clamp(80px, 13vh, 112px); }
     .profile-avatar-fallback { font-size: clamp(2.2rem, 5vh, 3rem); }
     .profile-avatar-edit { width: 28px; height: 28px; font-size: .8rem; opacity: 1; }
-    .profile-identity-info { flex: none; }
+    /* M28 : le bloc identité peut rétrécir et passer à la ligne (pseudo long, bouton Contact) au lieu de dépasser l'écran */
+    .profile-hero-left { min-width: 0; max-width: 100%; }
+    .profile-identity-info { flex: 0 1 auto; min-width: 0; max-width: 100%; }
+    .profile-name, .profile-since { overflow-wrap: anywhere; }
     .profile-name { font-size: clamp(1.5rem, 3.2vh, 1.9rem); margin-bottom: 4px; }
     .profile-since { font-size: .8rem; }
     #footerContactBtn { min-height: 40px; padding: 8px 20px !important; font-size: 13px !important; border-radius: 10px !important; }
@@ -1027,7 +1030,7 @@
     /* Écrans courts : retour à une ligne compacte (stats toujours visibles sans scroll) */
     @media (max-height: 700px) {
       .profile-hero-compact { flex-direction: row; text-align: left; justify-content: center; padding-top: calc(var(--nav-h,56px) + 12px); padding-bottom: 10px; }
-      .profile-hero-left { flex-direction: row; width: auto; max-width: 100%; gap: 12px; }
+      .profile-hero-left { flex-direction: row; flex-wrap: wrap; justify-content: center; width: auto; max-width: 100%; gap: 6px 12px; }
       .profile-avatar-wrap, .profile-avatar-img, .profile-avatar-fallback { width: 60px; height: 60px; }
       .profile-avatar-fallback { font-size: 1.7rem; }
       .profile-avatar-edit { width: 20px; height: 20px; font-size: .6rem; }
@@ -1041,6 +1044,7 @@
       .stat-cell-num { font-size: 1.25rem; }
     }
     @media (max-width: 380px) { .stats-groups, .profile-hero-compact { padding-left: 12px; padding-right: 12px; } .stat-group { padding-left: 12px; padding-right: 12px; } }
+    @media (max-width: 380px) and (max-height: 700px) { .profile-hero-compact { padding-top: calc(var(--nav-h,56px) + 6px); padding-bottom: 4px; } .stat-group { padding-top: 8px; padding-bottom: 8px; } .stats-groups { gap: 6px; } }
   </style>
   <!-- Pi Network SDK (requis pour les paiements d'abonnement) -->
   <script src="https://sdk.minepi.com/pi-sdk.js"></script>

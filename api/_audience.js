@@ -8,8 +8,13 @@
 //  - aucune lecture Firestore par requête (sauf l'interrupteur config/analytics, mémorisé 5 min par instance) : 1 écriture par événement ;
 //  - limite par IP en mémoire (l'IP n'est jamais conservée au-delà de la minute, ni écrite) ; échec = silence, jamais d'erreur visible.
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
+import { envName } from './_env.js';
 
 const SHARDS = 3;
+// Plafond quotidien d'événements (M28) : Firestore Spark limite les écritures à 20 000 par jour pour TOUT le site ;
+// un envoi anonyme ne doit jamais pouvoir les épuiser. Modifiable via config/analytics { dailyCap }.
+const DEFAULT_DAILY_CAP = 8000;
+const USAGE_TTL_MS = 60000;
 const PAGES = new Set(['index', 'catalogue', 'anime', 'news', 'favorites', 'history', 'ratings', 'profile', 'soutenir', 'contact', 'engagement', 'visited', 'watching', 'duel']);
 const SOURCES = new Set(['pinet', 'pibrowser', 'web']);
 const PLATFORMS = new Set(['crunchyroll', 'netflix', 'adn']);
@@ -19,7 +24,8 @@ const PER_IP_PER_MIN = 40;
 const GLOBAL_PER_MIN = 600;           // plafond d'écritures par instance et par minute (protège le quota gratuit)
 const hits = new Map();
 let globalWin = { start: 0, n: 0 };
-let flag = { at: 0, enabled: true };
+let flag = { at: 0, enabled: false, cap: DEFAULT_DAILY_CAP };
+let usage = { day: '', at: 0, total: 0 };
 
 const day = (d = new Date()) => d.toISOString().slice(0, 10);
 
@@ -94,12 +100,32 @@ function nest(inc) {
   return out;
 }
 
-async function enabled(db) {
+// Ouverture : production = FERMÉE tant que config/analytics { enabled: true } n'existe pas (collecte activée par le propriétaire) ;
+// développement = ouverte sauf { enabled: false }. Illisible = valeur précédente (fermée au démarrage en production).
+async function settings(db) {
   const now = Date.now();
-  if (now - flag.at < 300000) return flag.enabled;
-  flag = { at: now, enabled: flag.enabled };
-  try { const d = await db.collection('config').doc('analytics').get(); flag = { at: now, enabled: !(d.exists && d.data().enabled === false) }; } catch { /* conserve la valeur */ }
-  return flag.enabled;
+  if (now - flag.at < 300000) return flag;
+  const prod = envName() === 'production';
+  flag = { ...flag, at: now, enabled: flag.at ? flag.enabled : !prod };
+  try {
+    const d = await db.collection('config').doc('analytics').get();
+    const c = d.exists ? d.data() : {};
+    const cap = Number.isInteger(c.dailyCap) && c.dailyCap >= 0 && c.dailyCap <= 15000 ? c.dailyCap : DEFAULT_DAILY_CAP;
+    flag = { at: now, enabled: prod ? c.enabled === true : c.enabled !== false, cap };
+  } catch { /* conserve la valeur */ }
+  return flag;
+}
+
+// Total du jour (compteur _n des 3 fragments), relu au plus une fois par minute et par instance
+async function underCap(db, cap) {
+  const now = Date.now(), d = day();
+  if (usage.day !== d || now - usage.at >= USAGE_TTL_MS) {
+    try {
+      const snaps = await db.getAll(...Array.from({ length: SHARDS }, (_, i) => db.collection('stats_daily').doc(`${d}_${i}`)));
+      usage = { day: d, at: now, total: snaps.reduce((t, x) => t + (x.exists && Number.isFinite(x.data()._n) ? x.data()._n : 0), 0) };
+    } catch { usage = { day: d, at: now, total: usage.day === d ? usage.total : cap }; }   // illisible : on ne dépasse jamais le plafond connu
+  }
+  return usage.total < cap;
 }
 
 export async function recordHit(req, res) {
@@ -111,9 +137,11 @@ export async function recordHit(req, res) {
   if (!inc) return res.status(400).json({ error: 'Invalid event' });
   try {
     const db = getFirestore();
-    if (!(await enabled(db))) return res.status(204).end();
+    const cfg = await settings(db);
+    if (!cfg.enabled || !(await underCap(db, cfg.cap))) return res.status(204).end();
     const shard = Math.floor(Math.random() * SHARDS);
-    await db.collection('stats_daily').doc(`${day()}_${shard}`).set(nest(inc), { merge: true });
+    usage.total += 1;
+    await db.collection('stats_daily').doc(`${day()}_${shard}`).set({ ...nest(inc), _n: FieldValue.increment(1) }, { merge: true });
   } catch (e) {
     console.error('[audience]', e?.code || 'error');   // jamais de détail ni de contenu de l'événement
     return res.status(204).end();                         // la mesure ne doit jamais gêner la navigation

@@ -576,6 +576,8 @@ async function performSearch(query) {
     if (token !== state.searchToken) return;
     loader.classList.remove('visible');
     const results = data.data || [];
+    // Mesure d'audience (M28) : une recherche aboutie par terme distinct (le catalogue mesure déjà la sienne)
+    if (query !== state.lastAudQ) { state.lastAudQ = query; window.VA_AUDIENCE?.search(query); }
 
     if (results.length === 0) {
       empty.classList.add('visible');
